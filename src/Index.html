@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APV MC Online — Transaksi Jual-Beli & Cetak LX-310</title>
+  <?!= include('Styles'); ?>
+  <style id="dynamic-page-style">@page { size: 100mm 140mm; margin: 0; }</style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">APV</div>
+      <div>
+        <div class="brand-title" id="hdr-pt-name">PT ALMARA PUTRA VALASINDO</div>
+        <div class="brand-sub">
+          <span>Transaksi Jual-Beli &amp; Print Epson LX-310 (10cm × 14cm)</span>
+          <span class="sheet-pill" id="hdr-sheet-badge">Sheet: jual-beli</span>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-chip beli">
+        <div class="k-lbl">Beli Hari Ini</div>
+        <div class="k-val" id="kpi-beli">Rp 0</div>
+      </div>
+      <div class="kpi-chip jual">
+        <div class="k-lbl">Jual Hari Ini</div>
+        <div class="k-val" id="kpi-jual">Rp 0</div>
+      </div>
+      <div class="kpi-chip">
+        <div class="k-lbl">Invoice Hari Ini</div>
+        <div class="k-val" id="kpi-count">0</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <nav class="nav-tabs">
+    <button class="tab-btn active" data-tab="transaksi" onclick="switchTab('transaksi')">
+      💱 Transaksi Jual-Beli
+    </button>
+    <button class="tab-btn" data-tab="riwayat" onclick="switchTab('riwayat')">
+      🧾 Riwayat &amp; Print Massal <span class="tab-badge" id="badge-inv-count">0</span>
+    </button>
+    <button class="tab-btn" data-tab="customer" onclick="switchTab('customer')">
+      👥 Data Customer
+    </button>
+    <button class="tab-btn" data-tab="pengaturan" onclick="switchTab('pengaturan')">
+      ⚙️ Pengaturan &amp; Printer LX-310
+    </button>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="container">
+
+    <!-- TAB 1: TRANSAKSI JUAL-BELI -->
+    <section id="tab-transaksi" class="tab-panel active">
+      <div class="grid-2">
+        <!-- LEFT: IDENTITAS TRANSAKSI & CUSTOMER -->
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>1. Info Transaksi</span>
+              <span class="badge badge-beli" id="trx-mode-badge">INVOICE PEMBELIAN</span>
+            </div>
+
+            <div class="field" style="margin-bottom: 10px;">
+              <label>Jenis Transaksi</label>
+              <div class="seg-group">
+                <button type="button" id="btn-jenis-beli" class="seg-btn active-beli" onclick="setJenis('Beli')">BELI (Beli Valas dari CS)</button>
+                <button type="button" id="btn-jenis-jual" class="seg-btn" onclick="setJenis('Jual')">JUAL (Jual Valas ke CS)</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label>Nomor Invoice</label>
+                <input type="text" id="trx-invoice" class="mono" placeholder="Auto" />
+              </div>
+              <div class="field">
+                <label>Tanggal Transaksi</label>
+                <input type="date" id="trx-tanggal" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>2. Data Customer (Nasabah)</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearSelectedCustomer()">Reset</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openCustomerModal()">+ Customer Baru</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Cari Customer (Ketik No Tlp / Nama / ID CIF / KTP)</label>
+              <input type="text" id="cust-search-input" placeholder="Contoh: 0812..., DESI, AMR-3..." autocomplete="off" oninput="onCustomerSearchInput(this.value)" onfocus="onCustomerSearchInput(this.value)" />
+              <div id="cust-autocomplete" class="autocomplete-list"></div>
+            </div>
+
+            <div class="form-row" style="margin-top: 10px;">
+              <div class="field">
+                <label>ID CIF</label>
+                <input type="text" id="trx-id-cif" placeholder="AMR-..." />
+              </div>
+              <div class="field">
+                <label>No Telepon</label>
+                <input type="text" id="trx-no-tlp" placeholder="08..." />
+              </div>
+              <div class="field">
+                <label>Jenis Nasabah</label>
+                <select id="trx-jenis-nasabah">
+                  <option value="personal">Personal</option>
+                  <option value="corporate">Corporate</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label>Nama Customer *</label>
+                <input type="text" id="trx-nama" placeholder="Nama lengkap customer" />
+              </div>
+              <div class="field">
+                <label>Warga Negara</label>
+                <input type="text" id="trx-warga" value="INDONESIA" />
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom: 6px;">
+              <label>Alamat</label>
+              <input type="text" id="trx-alamat" placeholder="Alamat customer" />
+            </div>
+
+            <div id="threshold-indicator" class="threshold-bar">
+              Akumulasi bulan ini: <span id="lbl-monthly-prior">Rp 0</span> | Batas Threshold: <span id="lbl-threshold-limit">Rp 179.900.000</span> — <strong>Aman</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>3. Penerima / Kuasa Pengambil</span>
+              <label style="font-size:12px; font-weight:500; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="chk-same-receiver" checked onchange="toggleSameReceiver()" />
+                Sama dengan Customer
+              </label>
+            </div>
+            <div id="receiver-fields" class="form-row" style="display:none;">
+              <div class="field">
+                <label>ID CIF Penerima</label>
+                <input type="text" id="trx-cif-penerima" placeholder="AMR-..." />
+              </div>
+              <div class="field">
+                <label>No Tlp Penerima</label>
+                <input type="text" id="trx-tlp-penerima" placeholder="08..." />
+              </div>
+              <div class="field">
+                <label>Nama Penerima</label>
+                <input type="text" id="trx-nama-penerima" placeholder="Nama kuasa/penerima" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: KERANJANG VALAS & PEMBAYARAN -->
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>4. Keranjang Valas</span>
+              <span class="muted" id="lbl-cart-count" style="font-size:12px; color:var(--muted);">0 item</span>
+            </div>
+
+            <div class="form-row" style="align-items: end;">
+              <div class="field">
+                <label>Mata Uang (Valas)</label>
+                <select id="item-valas"></select>
+              </div>
+              <div class="field">
+                <label>Rate / Kurs (Rp)</label>
+                <input type="number" id="item-rate" step="any" min="0" placeholder="16650" oninput="updateItemPreview()" />
+              </div>
+              <div class="field">
+                <label>Qty Valas</label>
+                <input type="number" id="item-qty" step="any" min="0" placeholder="100" oninput="updateItemPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addCartItem();}" />
+              </div>
+              <div class="field">
+                <label>Subtotal (Rp)</label>
+                <input type="text" id="item-subtotal-preview" readonly value="Rp 0" class="mono" />
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px;">
+              <button type="button" id="btn-cancel-edit-item" class="btn btn-outline btn-sm" style="display:none;" onclick="cancelEditCartItem()">Batal Edit</button>
+              <button type="button" id="btn-add-item" class="btn btn-primary" onclick="addCartItem()">+ Tambah ke Keranjang</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:40px;">No</th>
+                    <th>Valas</th>
+                    <th class="num">Rate</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Subtotal (Rp)</th>
+                    <th style="width:105px; text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="cart-tbody">
+                  <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:22px;">Belum ada valas di keranjang. Tambahkan valas di atas.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="total-panel">
+              <div>
+                <div class="lbl">TOTAL TRANSAKSI</div>
+                <div style="font-size:11.5px; color:#cbd5e1;" id="lbl-cart-summary">0 item valas</div>
+              </div>
+              <div class="val mono" id="lbl-cart-total">Rp 0</div>
+            </div>
+
+            <!-- PEMBAYARAN & PETUGAS -->
+            <div class="form-row">
+              <div class="field">
+                <label>Metode Pembayaran</label>
+                <select id="trx-metode" onchange="onMetodeChange()">
+                  <option value="Cash">Cash (Tunai Penuh)</option>
+                  <option value="Transfer Full">Transfer Full</option>
+                  <option value="Transfer Sebagian + Cash">Transfer Sebagian + Cash</option>
+                </select>
+              </div>
+              <div class="field" id="wrap-transfer" style="display:none;">
+                <label>Nominal Transfer (Rp)</label>
+                <input type="number" id="trx-transfer" min="0" step="100" oninput="onTransferInput()" />
+              </div>
+              <div class="field" id="wrap-cash-sisa" style="display:none;">
+                <label>Sisa Cash (Rp)</label>
+                <input type="text" id="trx-cash-sisa" readonly class="mono" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label>Kasir</label>
+                <input type="text" id="trx-kasir" />
+              </div>
+              <div class="field">
+                <label>Counter</label>
+                <input type="text" id="trx-counter" />
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
+              <button type="button" class="btn btn-primary btn-lg" style="flex:1;" id="btn-save-print" onclick="submitTransaction(true)">
+                💾 Simpan &amp; Print LX-310 (10×14cm)
+              </button>
+              <button type="button" class="btn btn-dark btn-lg" id="btn-save-only" onclick="submitTransaction(false)">
+                💾 Simpan Saja
+              </button>
+              <button type="button" class="btn btn-outline btn-lg" onclick="resetTransactionForm()">
+                ↺ Baru
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RIWAYAT TRANSAKSI (DARI SHEET JUAL-BELI) & PRINT MASSAL -->
+    <section id="tab-riwayat" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Riwayat Transaksi (Sumber: Sheet "<span id="lbl-source-sheet">jual-beli</span>")</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleBulkInput()">📋 Pilih Banyak No Invoice</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="refreshHistory()">🔄 Muat Ulang Data</button>
+          </div>
+        </div>
+
+        <!-- FILTER BAR -->
+        <div class="form-row" style="align-items:end;">
+          <div class="field" style="grid-column: span 2;">
+            <label>Cari (No Invoice, Nama Customer, ID CIF, No Tlp, Valas)</label>
+            <input type="text" id="flt-search" placeholder="Ketik nomor invoice / nama / valas..." oninput="applyHistoryFilters()" />
+          </div>
+          <div class="field">
+            <label>Jenis</label>
+            <select id="flt-jenis" onchange="applyHistoryFilters()">
+              <option value="Semua">Semua</option>
+              <option value="Beli">Beli</option>
+              <option value="Jual">Jual</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Dari Tanggal</label>
+            <input type="date" id="flt-from" onchange="applyHistoryFilters()" />
+          </div>
+          <div class="field">
+            <label>Sampai Tanggal</label>
+            <input type="date" id="flt-to" onchange="applyHistoryFilters()" />
+          </div>
+          <div class="field">
+            <label>Preset Tanggal</label>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="setDatePreset('today')">Hari Ini</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="setDatePreset('month')">Bulan Ini</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="setDatePreset('all')">Semua</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BULK INVOICE PICKER (PILIH BANYAK NOMOR INVOICE SEKALI KLIK) -->
+        <div id="bulk-invoice-box" class="bulk-invoice-box">
+          <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:12px;">
+            <div class="field">
+              <label>Masukkan Daftar Nomor Invoice (pisahkan dengan koma, spasi, atau baris baru)</label>
+              <textarea id="bulk-invoice-textarea" rows="3" class="mono" placeholder="Contoh: 75322611302033, 75312611302002, 75302611301955"></textarea>
+            </div>
+            <div>
+              <div class="form-row">
+                <div class="field">
+                  <label>Atau Rentang Dari No Invoice</label>
+                  <input type="text" id="bulk-range-from" class="mono" placeholder="Misal: 75202611301751" />
+                </div>
+                <div class="field">
+                  <label>Sampai No Invoice</label>
+                  <input type="text" id="bulk-range-to" class="mono" placeholder="Misal: 75322611302033" />
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="selectInvoicesFromBulk(false)">☑ Tandai di Tabel</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="selectInvoicesFromBulk(true)">🖨️ Langsung Print Daftar Ini</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BATCH ACTION BAR -->
+        <div class="batch-bar">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="chk-select-all" onchange="toggleSelectAllVisible(this.checked)" />
+              Pilih Semua yang Tampil (<span id="lbl-visible-count">0</span>)
+            </label>
+            <span style="color:var(--muted);">|</span>
+            <span>Terpilih: <strong id="lbl-selected-count">0</strong> invoice (<strong id="lbl-selected-total">Rp 0</strong>)</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearSelection()">✕ Batal Pilih</button>
+            <button type="button" class="btn btn-blue btn-sm" onclick="printAllFiltered()">🖨️ Print Semua Terfilter</button>
+            <button type="button" id="btn-print-selected" class="btn btn-primary" disabled onclick="printSelectedInvoices()">
+              🖨️ Print Pilihan (<span id="lbl-btn-sel-count">0</span>) — Sekali Klik
+            </button>
+          </div>
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:36px; text-align:center;">Pilih</th>
+                <th>Tanggal</th>
+                <th>No Invoice</th>
+                <th>Jenis</th>
+                <th>Customer &amp; CIF</th>
+                <th>Detail Valas</th>
+                <th class="num">Total (Rp)</th>
+                <th>Pembayaran</th>
+                <th style="text-align:center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="9" style="text-align:center; padding:24px; color:var(--muted);">Memuat riwayat transaksi dari sheet jual-beli...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DATA CUSTOMER -->
+    <section id="tab-customer" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Database Customer (Sheet "data_custumer")</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCustomerModal()">+ Tambah Customer</button>
+        </div>
+        <div class="form-row" style="margin-bottom:12px;">
+          <div class="field">
+            <label>Cari Customer</label>
+            <input type="text" id="db-cust-search" placeholder="Cari nama, no tlp, ID CIF, atau no KTP..." oninput="loadCustomerDirectory(this.value)" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID CIF</th>
+                <th>Jenis</th>
+                <th>Nama</th>
+                <th>No Tlp</th>
+                <th>No KTP / ID</th>
+                <th>Warga Negara</th>
+                <th>Alamat</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="customer-dir-tbody">
+              <tr><td colspan="8" style="text-align:center; padding:20px; color:var(--muted);">Ketik pencarian atau klik tab untuk memuat data customer.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PENGATURAN & PRINTER LX-310 -->
+    <section id="tab-pengaturan" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Profil Usaha &amp; Petugas</span></div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Nama PT / Money Changer</label>
+            <input type="text" id="set-pt-name" />
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Alamat Counter</label>
+            <textarea id="set-pt-address" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>No Telepon Counter</label>
+              <input type="text" id="set-pt-phone" />
+            </div>
+            <div class="field">
+              <label>Batas Threshold Bulanan (Rp)</label>
+              <input type="number" id="set-threshold" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Default Kasir</label>
+              <input type="text" id="set-kasir" />
+            </div>
+            <div class="field">
+              <label>Default Counter</label>
+              <input type="text" id="set-counter" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Setting Printer Epson LX-310 (10cm × 14cm)</span></div>
+          <div class="form-row">
+            <div class="field">
+              <label>Mode Cetak Default</label>
+              <select id="set-print-mode">
+                <option value="full">Struk Lengkap (Kertas Polos 10×14cm)</option>
+                <option value="ncr">Form NCR Pre-Printed (Posisi nota_transaksi_2)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Orientasi Kertas LX-310</label>
+              <select id="set-print-orientation">
+                <option value="portrait">Portrait (10cm Lebar × 14cm Tinggi)</option>
+                <option value="landscape">Landscape (14cm Lebar × 10cm Tinggi)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Jumlah Rangkap Default</label>
+              <select id="set-print-copies">
+                <option value="1">1 Lembar per Invoice</option>
+                <option value="2">2 Rangkap per Invoice (NCR 2-Ply)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Offset X (mm) untuk NCR</label>
+              <input type="number" id="set-offset-x" step="0.5" value="0" />
+            </div>
+            <div class="field">
+              <label>Offset Y (mm) untuk NCR</label>
+              <input type="number" id="set-offset-y" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:12px;">
+            <strong>Tips Driver Windows Epson LX-310 (10cm × 14cm):</strong>
+            <ol style="margin:6px 0 0 18px; padding:0;">
+              <li>Buka <em>Printer Properties → Printing Preferences → User Defined Paper</em>.</li>
+              <li>Buat ukuran kertas custom: <strong>Width = 10.00 cm (100mm)</strong>, <strong>Height = 14.00 cm (140mm)</strong>.</li>
+              <li>Saat dialog Print Browser muncul: pilih printer <strong>EPSON LX-310</strong>, Margins = <strong>None</strong>, Scale = <strong>100% / Default</strong>, matikan <em>Headers and footers</em>.</li>
+            </ol>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="saveAppSettings()">💾 Simpan Pengaturan</button>
+            <button type="button" class="btn btn-outline" onclick="runSetupSheets()">🛠️ Cek / Buat Struktur Sheet</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: TAMBAH CUSTOMER BARU -->
+  <div id="modal-customer" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Tambah Customer Baru</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-customer')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="field">
+            <label>Jenis Nasabah</label>
+            <select id="nc-jenis">
+              <option value="personal">Personal (AMR-...)</option>
+              <option value="corporate">Corporate (P-...)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>No Telepon *</label>
+            <input type="text" id="nc-tlp" placeholder="08..." />
+          </div>
+          <div class="field">
+            <label>ID CIF (Opsional, auto jika kosong)</label>
+            <input type="text" id="nc-cif" placeholder="Auto AMR-..." />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Nama Lengkap *</label>
+            <input type="text" id="nc-nama" placeholder="NAMA SESUAI KTP" />
+          </div>
+          <div class="field">
+            <label>Jenis Kelamin</label>
+            <select id="nc-kelamin">
+              <option value="laki-laki">Laki-laki</option>
+              <option value="Wanita">Wanita</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>No KTP / Passport</label>
+            <input type="text" id="nc-ktp" />
+          </div>
+          <div class="field">
+            <label>Pekerjaan</label>
+            <input type="text" id="nc-pekerjaan" value="KARYAWAN SWASTA" />
+          </div>
+          <div class="field">
+            <label>Warga Negara</label>
+            <input type="text" id="nc-warga" value="INDONESIA" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Alamat Lengkap</label>
+          <textarea id="nc-alamat" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-customer')">Batal</button>
+        <button type="button" class="btn btn-primary" onclick="submitNewCustomer()">💾 Simpan Customer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL INVOICE -->
+  <div id="modal-detail" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Detail Invoice <span id="dtl-inv-no" class="mono"></span></span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-detail')">✕</button>
+      </div>
+      <div class="modal-body" id="dtl-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-detail')">Tutup</button>
+        <button type="button" class="btn btn-primary" id="dtl-print-btn">🖨️ Print Invoice Ini</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PREVIEW & CETAK EPSON LX-310 (SINGLE & BATCH) -->
+  <div id="modal-print" class="modal-backdrop">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <span>Preview Cetak Epson LX-310 — Kertas 10cm × 14cm (<span id="prt-page-info">1 halaman</span>)</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="print-toolbar">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <label style="font-size:12px; font-weight:600;">
+              Mode:
+              <select id="prt-mode" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
+                <option value="full">Struk Lengkap (10×14cm)</option>
+                <option value="ncr">Form NCR Pre-Printed (LX310)</option>
+              </select>
+            </label>
+            <label style="font-size:12px; font-weight:600;">
+              Orientasi:
+              <select id="prt-orient" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
+                <option value="portrait">10cm × 14cm (Portrait)</option>
+                <option value="landscape">14cm × 10cm (Landscape)</option>
+              </select>
+            </label>
+            <label style="font-size:12px; font-weight:600;">
+              Rangkap:
+              <select id="prt-copies" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
+                <option value="1">1x</option>
+                <option value="2">2x (NCR)</option>
+              </select>
+            </label>
+            <label style="font-size:12px; font-weight:600;">
+              Offset X/Y (mm):
+              <input type="number" id="prt-off-x" step="0.5" style="width:54px; padding:4px; border:1px solid var(--border); border-radius:5px;" oninput="rerenderPrintPreview()" />
+              <input type="number" id="prt-off-y" step="0.5" style="width:54px; padding:4px; border:1px solid var(--border); border-radius:5px;" oninput="rerenderPrintPreview()" />
+            </label>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="executeBrowserPrint()">
+            🖨️ Cetak Sekarang (LX-310)
+          </button>
+        </div>
+
+        <div id="print-preview-container" class="print-preview-scroll"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-print')">Tutup</button>
+        <button type="button" class="btn btn-primary" onclick="executeBrowserPrint()">🖨️ Cetak Semua Halaman</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN PRINT STAGE (ONLY THIS PRINTS ON @media print) -->
+  <div id="print-stage"></div>
+
+  <!-- TOASTS -->
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <?!= include('Scripts'); ?>
+</body>
+</html>

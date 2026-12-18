@@ -1,0 +1,964 @@
+<script>
+  const APP = {
+    profile: {
+      ptName: 'PT ALMARA PUTRA VALASINDO',
+      ptAddress: 'SUPERMALL KARAWACI jl.105 Boulevard Diponegoro basment barat eCenter WB #60H samping J&T',
+      ptPhone: '081220449696',
+      kasir: 'Ajayx',
+      counter: 'yayan',
+      thresholdRp: 179900000,
+      printMode: 'full',
+      printOrientation: 'portrait',
+      printCopies: 2,
+      offsetX: 0,
+      offsetY: 0
+    },
+    valasList: [],
+    allInvoices: [],
+    filteredInvoices: [],
+    selectedSet: new Set(),
+    cart: [],
+    editingCartIndex: -1,
+    jenis: 'Beli',
+    monthlyPriorRp: 0,
+    printQueue: [],
+    activeSheetName: 'jual-beli'
+  };
+
+  /* ==================== GAS RPC BRIDGE ==================== */
+  function callServer(fnName) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('google.script.run tidak tersedia.'));
+        return;
+      }
+      const runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (err) {
+          reject(err instanceof Error ? err : new Error(err && err.message ? err.message : String(err)));
+        });
+      runner[fnName].apply(runner, args);
+    });
+  }
+
+  /* ==================== UTILITIES ==================== */
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtRp(num) {
+    const n = Math.round(Number(num) || 0);
+    return 'Rp ' + n.toLocaleString('id-ID');
+  }
+
+  function fmtNum(num) {
+    const n = Number(num) || 0;
+    return n.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+  }
+
+  function fmtDateIndo(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return iso;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return ('0' + d.getDate()).slice(-2) + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function showToast(msg, type) {
+    const wrap = document.getElementById('toast-wrap');
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type || 'success');
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3800);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  /* ==================== INIT & TABS ==================== */
+  document.addEventListener('DOMContentLoaded', function () {
+    initApp();
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#cust-search-input') && !e.target.closest('#cust-autocomplete')) {
+        document.getElementById('cust-autocomplete').classList.remove('open');
+      }
+    });
+  });
+
+  async function initApp() {
+    try {
+      const data = await callServer('getBootstrapData');
+      APP.profile = Object.assign(APP.profile, data.profile || {});
+      APP.valasList = data.valasList || [];
+      APP.allInvoices = data.invoices || [];
+      APP.activeSheetName = data.activeSheetName || 'jual-beli';
+
+      document.getElementById('hdr-pt-name').textContent = APP.profile.ptName;
+      document.getElementById('hdr-sheet-badge').textContent = 'Sheet: ' + APP.activeSheetName;
+      document.getElementById('lbl-source-sheet').textContent = APP.activeSheetName;
+
+      document.getElementById('trx-tanggal').value = data.today;
+      document.getElementById('trx-invoice').value = data.nextInvoice;
+      document.getElementById('trx-kasir').value = APP.profile.kasir;
+      document.getElementById('trx-counter').value = APP.profile.counter;
+
+      populateValasSelect();
+      populateSettingsForm();
+      updateDashboardKpis(data.stats);
+      applyHistoryFilters();
+      updateThresholdIndicator();
+    } catch (err) {
+      showToast('Gagal memuat data awal: ' + err.message, 'error');
+    }
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tab === tabName);
+    });
+    document.querySelectorAll('.tab-panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'tab-' + tabName);
+    });
+    if (tabName === 'customer') {
+      loadCustomerDirectory(document.getElementById('db-cust-search').value || '');
+    }
+  }
+
+  function updateDashboardKpis(stats) {
+    if (!stats) return;
+    document.getElementById('kpi-beli').textContent = fmtRp(stats.todayBeli || 0);
+    document.getElementById('kpi-jual').textContent = fmtRp(stats.todayJual || 0);
+    document.getElementById('kpi-count').textContent = String(stats.todayInvoices || 0);
+    document.getElementById('badge-inv-count').textContent = String(APP.allInvoices.length);
+  }
+
+  function recalculateLocalStats() {
+    const today = document.getElementById('trx-tanggal').value || new Date().toISOString().slice(0, 10);
+    let beli = 0, jual = 0, count = 0;
+    APP.allInvoices.forEach(function (inv) {
+      if (inv.status === 'Batal') return;
+      if (inv.tanggal === today) {
+        count++;
+        if (inv.jenis === 'Beli') beli += inv.totalRp;
+        else if (inv.jenis === 'Jual') jual += inv.totalRp;
+      }
+    });
+    updateDashboardKpis({ todayBeli: beli, todayJual: jual, todayInvoices: count });
+  }
+
+  function populateValasSelect() {
+    const sel = document.getElementById('item-valas');
+    sel.innerHTML = APP.valasList.map(function (v) {
+      return '<option value="' + escHtml(v.code) + '">' + escHtml(v.code) + ' — ' + escHtml(v.country) + '</option>';
+    }).join('');
+  }
+
+  /* ==================== TAB 1: TRANSAKSI BARU ==================== */
+  function setJenis(jenis) {
+    APP.jenis = jenis;
+    const btnBeli = document.getElementById('btn-jenis-beli');
+    const btnJual = document.getElementById('btn-jenis-jual');
+    const badge = document.getElementById('trx-mode-badge');
+
+    btnBeli.className = 'seg-btn' + (jenis === 'Beli' ? ' active-beli' : '');
+    btnJual.className = 'seg-btn' + (jenis === 'Jual' ? ' active-jual' : '');
+    badge.className = 'badge ' + (jenis === 'Beli' ? 'badge-beli' : 'badge-jual');
+    badge.textContent = jenis === 'Beli' ? 'INVOICE PEMBELIAN' : 'INVOICE PENJUALAN';
+  }
+
+  let custTimer = null;
+  function onCustomerSearchInput(val) {
+    clearTimeout(custTimer);
+    custTimer = setTimeout(async function () {
+      try {
+        const list = await callServer('searchCustomers', val);
+        const box = document.getElementById('cust-autocomplete');
+        if (!list || !list.length) {
+          box.innerHTML = '<div class="ac-item"><span class="ac-meta">Tidak ditemukan. Klik "+ Customer Baru" untuk daftar.</span></div>';
+        } else {
+          box.innerHTML = list.map(function (c, i) {
+            return '<div class="ac-item" data-idx="' + i + '">' +
+              '<div><div class="ac-name">' + escHtml(c.nama) + '</div>' +
+              '<div class="ac-meta">' + escHtml(c.noTlp) + ' · ' + escHtml(c.wargaNegara) + '</div></div>' +
+              '<span class="badge badge-valas mono">' + escHtml(c.idCif || '-') + '</span>' +
+              '</div>';
+          }).join('');
+          box.querySelectorAll('.ac-item[data-idx]').forEach(function (el) {
+            el.addEventListener('click', function () {
+              selectCustomer(list[Number(el.dataset.idx)]);
+              box.classList.remove('open');
+            });
+          });
+        }
+        box.classList.add('open');
+      } catch (e) { /* ignore transient */ }
+    }, 180);
+  }
+
+  async function selectCustomer(c) {
+    document.getElementById('trx-id-cif').value = c.idCif || '';
+    document.getElementById('trx-no-tlp').value = c.noTlp || '';
+    document.getElementById('trx-nama').value = c.nama || '';
+    document.getElementById('trx-warga').value = c.wargaNegara || 'INDONESIA';
+    document.getElementById('trx-alamat').value = c.alamat || '';
+    document.getElementById('trx-jenis-nasabah').value = c.jenisNasabah || 'personal';
+    document.getElementById('cust-search-input').value = c.nama + ' (' + c.noTlp + ')';
+
+    if (c.idCif) {
+      try {
+        const res = await callServer('getCustomerMonthlyTotal', c.idCif, document.getElementById('trx-tanggal').value);
+        APP.monthlyPriorRp = res.monthlyTotalRp || 0;
+      } catch (e) {
+        APP.monthlyPriorRp = 0;
+      }
+    } else {
+      APP.monthlyPriorRp = 0;
+    }
+    updateThresholdIndicator();
+  }
+
+  function clearSelectedCustomer() {
+    document.getElementById('cust-search-input').value = '';
+    document.getElementById('trx-id-cif').value = '';
+    document.getElementById('trx-no-tlp').value = '';
+    document.getElementById('trx-nama').value = '';
+    document.getElementById('trx-warga').value = 'INDONESIA';
+    document.getElementById('trx-alamat').value = '';
+    document.getElementById('trx-jenis-nasabah').value = 'personal';
+    APP.monthlyPriorRp = 0;
+    updateThresholdIndicator();
+  }
+
+  function toggleSameReceiver() {
+    const same = document.getElementById('chk-same-receiver').checked;
+    document.getElementById('receiver-fields').style.display = same ? 'none' : 'grid';
+  }
+
+  function updateItemPreview() {
+    const rate = parseFloat(document.getElementById('item-rate').value) || 0;
+    const qty = parseFloat(document.getElementById('item-qty').value) || 0;
+    document.getElementById('item-subtotal-preview').value = fmtRp(Math.round(rate * qty));
+  }
+
+  function addCartItem() {
+    const valas = document.getElementById('item-valas').value;
+    const rate = parseFloat(document.getElementById('item-rate').value);
+    const qty = parseFloat(document.getElementById('item-qty').value);
+
+    if (!valas) return showToast('Pilih mata uang valas terlebih dahulu.', 'warn');
+    if (!rate || rate <= 0) return showToast('Rate / kurs harus lebih dari 0.', 'warn');
+    if (!qty || qty <= 0) return showToast('Qty valas harus lebih dari 0.', 'warn');
+
+    const total = Math.round(rate * qty);
+    const item = { valas: valas, rate: rate, qty: qty, total: total };
+
+    if (APP.editingCartIndex >= 0) {
+      APP.cart[APP.editingCartIndex] = item;
+      APP.editingCartIndex = -1;
+      document.getElementById('btn-add-item').textContent = '+ Tambah ke Keranjang';
+      document.getElementById('btn-cancel-edit-item').style.display = 'none';
+    } else {
+      APP.cart.push(item);
+    }
+
+    document.getElementById('item-rate').value = '';
+    document.getElementById('item-qty').value = '';
+    document.getElementById('item-subtotal-preview').value = 'Rp 0';
+    document.getElementById('item-valas').focus();
+    renderCart();
+  }
+
+  function editCartItem(idx) {
+    const it = APP.cart[idx];
+    if (!it) return;
+    APP.editingCartIndex = idx;
+    document.getElementById('item-valas').value = it.valas;
+    document.getElementById('item-rate').value = it.rate;
+    document.getElementById('item-qty').value = it.qty;
+    updateItemPreview();
+    document.getElementById('btn-add-item').textContent = '✓ Update Item #' + (idx + 1);
+    document.getElementById('btn-cancel-edit-item').style.display = 'inline-flex';
+  }
+
+  function cancelEditCartItem() {
+    APP.editingCartIndex = -1;
+    document.getElementById('item-rate').value = '';
+    document.getElementById('item-qty').value = '';
+    document.getElementById('item-subtotal-preview').value = 'Rp 0';
+    document.getElementById('btn-add-item').textContent = '+ Tambah ke Keranjang';
+    document.getElementById('btn-cancel-edit-item').style.display = 'none';
+  }
+
+  function removeCartItem(idx) {
+    APP.cart.splice(idx, 1);
+    if (APP.editingCartIndex === idx) cancelEditCartItem();
+    renderCart();
+  }
+
+  function getCartTotal() {
+    return APP.cart.reduce(function (acc, it) { return acc + (it.total || 0); }, 0);
+  }
+
+  function renderCart() {
+    const tbody = document.getElementById('cart-tbody');
+    if (!APP.cart.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:22px;">Belum ada valas di keranjang. Tambahkan valas di atas.</td></tr>';
+    } else {
+      tbody.innerHTML = APP.cart.map(function (it, i) {
+        return '<tr>' +
+          '<td>' + (i + 1) + '</td>' +
+          '<td><strong>' + escHtml(it.valas) + '</strong></td>' +
+          '<td class="num mono">' + fmtNum(it.rate) + '</td>' +
+          '<td class="num mono">' + fmtNum(it.qty) + '</td>' +
+          '<td class="num mono"><strong>' + fmtRp(it.total) + '</strong></td>' +
+          '<td style="text-align:center;">' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="editCartItem(' + i + ')" title="Edit">✏️</button> ' +
+            '<button type="button" class="btn btn-danger-outline btn-sm" onclick="removeCartItem(' + i + ')" title="Hapus">🗑️</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+    const total = getCartTotal();
+    document.getElementById('lbl-cart-count').textContent = APP.cart.length + ' item';
+    document.getElementById('lbl-cart-summary').textContent = APP.cart.length + ' item valas';
+    document.getElementById('lbl-cart-total').textContent = fmtRp(total);
+    onTransferInput();
+    updateThresholdIndicator();
+  }
+
+  function updateThresholdIndicator() {
+    const totalAll = APP.monthlyPriorRp + getCartTotal();
+    const limit = APP.profile.thresholdRp || 179900000;
+    const el = document.getElementById('threshold-indicator');
+    if (!el) return;
+
+    if (totalAll > limit) {
+      el.className = 'threshold-bar over';
+      el.innerHTML = '⚠️ <strong>MELEBIHI BATAS THRESHOLD!</strong> Akumulasi bulan ini: ' + fmtRp(totalAll) + ' (&gt; ' + fmtRp(limit) + '). Segera isikan underline.';
+    } else {
+      el.className = 'threshold-bar';
+      el.innerHTML = 'Akumulasi bulan ini: <strong>' + fmtRp(totalAll) + '</strong> | Batas Threshold: ' + fmtRp(limit) + ' — <strong>Aman</strong>';
+    }
+  }
+
+  function onMetodeChange() {
+    const m = document.getElementById('trx-metode').value;
+    const wrapTrf = document.getElementById('wrap-transfer');
+    const wrapCash = document.getElementById('wrap-cash-sisa');
+    if (m === 'Transfer Full') {
+      wrapTrf.style.display = 'flex';
+      wrapCash.style.display = 'none';
+      document.getElementById('trx-transfer').value = getCartTotal();
+      document.getElementById('trx-transfer').readOnly = true;
+    } else if (m === 'Transfer Sebagian + Cash') {
+      wrapTrf.style.display = 'flex';
+      wrapCash.style.display = 'flex';
+      document.getElementById('trx-transfer').readOnly = false;
+      onTransferInput();
+    } else {
+      wrapTrf.style.display = 'none';
+      wrapCash.style.display = 'none';
+      document.getElementById('trx-transfer').value = '';
+    }
+  }
+
+  function onTransferInput() {
+    const m = document.getElementById('trx-metode').value;
+    const total = getCartTotal();
+    if (m === 'Transfer Full') {
+      document.getElementById('trx-transfer').value = total;
+    } else if (m === 'Transfer Sebagian + Cash') {
+      const trf = parseFloat(document.getElementById('trx-transfer').value) || 0;
+      const sisa = Math.max(0, total - trf);
+      document.getElementById('trx-cash-sisa').value = fmtRp(sisa);
+    }
+  }
+
+  async function submitTransaction(openPrintAfter) {
+    const nama = document.getElementById('trx-nama').value.trim();
+    if (!nama) return showToast('Nama customer wajib diisi.', 'warn');
+    if (!APP.cart.length) return showToast('Keranjang valas masih kosong.', 'warn');
+
+    const sameRec = document.getElementById('chk-same-receiver').checked;
+    const idCif = document.getElementById('trx-id-cif').value.trim();
+    const noTlp = document.getElementById('trx-no-tlp').value.trim();
+
+    const payload = {
+      invoice: document.getElementById('trx-invoice').value.trim(),
+      tanggal: document.getElementById('trx-tanggal').value,
+      jenis: APP.jenis,
+      idCif: idCif,
+      noTlp: noTlp,
+      nama: nama,
+      wargaNegara: document.getElementById('trx-warga').value.trim() || 'INDONESIA',
+      alamat: document.getElementById('trx-alamat').value.trim(),
+      jenisNasabah: document.getElementById('trx-jenis-nasabah').value,
+      idCifPenerima: sameRec ? idCif : document.getElementById('trx-cif-penerima').value.trim(),
+      noTlpPenerima: sameRec ? noTlp : document.getElementById('trx-tlp-penerima').value.trim(),
+      namaPenerima: sameRec ? nama : document.getElementById('trx-nama-penerima').value.trim(),
+      metode: document.getElementById('trx-metode').value,
+      transfer: parseFloat(document.getElementById('trx-transfer').value) || 0,
+      kasir: document.getElementById('trx-kasir').value.trim() || APP.profile.kasir,
+      counter: document.getElementById('trx-counter').value.trim() || APP.profile.counter,
+      items: APP.cart
+    };
+
+    const btnP = document.getElementById('btn-save-print');
+    const btnS = document.getElementById('btn-save-only');
+    btnP.disabled = true; btnS.disabled = true;
+    try {
+      const res = await callServer('saveTransaction', payload);
+      APP.allInvoices.unshift(res.invoice);
+      applyHistoryFilters();
+      recalculateLocalStats();
+      showToast('Transaksi ' + res.invoice.invoice + ' berhasil disimpan ke ' + APP.activeSheetName + '!', 'success');
+
+      resetTransactionForm(res.nextInvoice);
+      if (openPrintAfter) {
+        openPrintPreview([res.invoice]);
+      }
+    } catch (err) {
+      showToast('Gagal menyimpan: ' + err.message, 'error');
+    } finally {
+      btnP.disabled = false; btnS.disabled = false;
+    }
+  }
+
+  function resetTransactionForm(nextInvoice) {
+    APP.cart = [];
+    cancelEditCartItem();
+    renderCart();
+    clearSelectedCustomer();
+    document.getElementById('trx-metode').value = 'Cash';
+    onMetodeChange();
+    document.getElementById('chk-same-receiver').checked = true;
+    toggleSameReceiver();
+    if (nextInvoice) document.getElementById('trx-invoice').value = nextInvoice;
+  }
+
+  /* ==================== TAB 2: RIWAYAT & BATCH PRINT ==================== */
+  async function refreshHistory() {
+    try {
+      showToast('Memuat data terbaru dari sheet ' + APP.activeSheetName + '...', 'warn');
+      const res = await callServer('getTransactions', { limit: 500 });
+      APP.allInvoices = res.invoices || [];
+      applyHistoryFilters();
+      recalculateLocalStats();
+      showToast('Berhasil memuat ' + APP.allInvoices.length + ' invoice.', 'success');
+    } catch (err) {
+      showToast('Gagal memuat riwayat: ' + err.message, 'error');
+    }
+  }
+
+  function setDatePreset(preset) {
+    const today = document.getElementById('trx-tanggal').value || new Date().toISOString().slice(0, 10);
+    if (preset === 'today') {
+      document.getElementById('flt-from').value = today;
+      document.getElementById('flt-to').value = today;
+    } else if (preset === 'month') {
+      document.getElementById('flt-from').value = today.slice(0, 7) + '-01';
+      document.getElementById('flt-to').value = today;
+    } else {
+      document.getElementById('flt-from').value = '';
+      document.getElementById('flt-to').value = '';
+    }
+    applyHistoryFilters();
+  }
+
+  function applyHistoryFilters() {
+    const q = (document.getElementById('flt-search').value || '').trim().toLowerCase();
+    const jenis = document.getElementById('flt-jenis').value;
+    const from = document.getElementById('flt-from').value;
+    const to = document.getElementById('flt-to').value;
+
+    APP.filteredInvoices = APP.allInvoices.filter(function (inv) {
+      if (jenis !== 'Semua' && inv.jenis !== jenis) return false;
+      if (from && inv.tanggal && inv.tanggal < from) return false;
+      if (to && inv.tanggal && inv.tanggal > to) return false;
+      if (q) {
+        const hay = [
+          inv.invoice, inv.nama, inv.idCif, inv.noTlp,
+          inv.items.map(function (it) { return it.valas; }).join(' ')
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    renderHistoryTable();
+  }
+
+  function renderHistoryTable() {
+    const tbody = document.getElementById('history-tbody');
+    document.getElementById('lbl-visible-count').textContent = String(APP.filteredInvoices.length);
+
+    if (!APP.filteredInvoices.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:26px; color:var(--muted);">Tidak ada transaksi yang sesuai filter.</td></tr>';
+      updateBatchCounters();
+      return;
+    }
+
+    tbody.innerHTML = APP.filteredInvoices.map(function (inv) {
+      const checked = APP.selectedSet.has(inv.invoice);
+      const isVoid = inv.status === 'Batal';
+      const valasBadges = inv.items.map(function (it) {
+        return '<span class="badge-valas mono">' + escHtml(it.valas) + ' ' + fmtNum(it.qty) + ' @ ' + fmtNum(it.rate) + '</span>';
+      }).join(' ');
+
+      return '<tr class="' + (checked ? 'row-selected ' : '') + (isVoid ? 'row-void' : '') + '">' +
+        '<td style="text-align:center;">' +
+          '<input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="toggleSelectInvoice(\'' + escHtml(inv.invoice) + '\', this.checked)" />' +
+        '</td>' +
+        '<td style="white-space:nowrap;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</td>' +
+        '<td class="mono"><strong>' + escHtml(inv.invoice) + '</strong>' + (isVoid ? ' <span class="badge badge-void">BATAL</span>' : '') + '</td>' +
+        '<td><span class="badge ' + (inv.jenis === 'Beli' ? 'badge-beli' : 'badge-jual') + '">' + escHtml(inv.jenis) + '</span></td>' +
+        '<td><strong>' + escHtml(inv.nama || '-') + '</strong><br><span style="font-size:11.5px; color:var(--muted);">' + escHtml(inv.idCif || '-') + ' · ' + escHtml(inv.noTlp || '-') + '</span></td>' +
+        '<td>' + valasBadges + '</td>' +
+        '<td class="num mono"><strong>' + fmtRp(inv.totalRp) + '</strong></td>' +
+        '<td style="font-size:11.5px;">' + escHtml(inv.metode || 'Cash') + '</td>' +
+        '<td style="text-align:center; white-space:nowrap;">' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="printSingleByNo(\'' + escHtml(inv.invoice) + '\')" title="Print LX-310">🖨️</button> ' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="openDetailModal(\'' + escHtml(inv.invoice) + '\')" title="Detail">👁️</button> ' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="sendWhatsApp(\'' + escHtml(inv.invoice) + '\')" title="Kirim WA">💬</button> ' +
+          (!isVoid ? '<button type="button" class="btn btn-danger-outline btn-sm" onclick="handleVoidInvoice(\'' + escHtml(inv.invoice) + '\')" title="Batalkan">🚫</button>' : '') +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    updateBatchCounters();
+  }
+
+  function toggleSelectInvoice(invNo, isChecked) {
+    if (isChecked) APP.selectedSet.add(invNo);
+    else APP.selectedSet.delete(invNo);
+    renderHistoryTable();
+  }
+
+  function toggleSelectAllVisible(isChecked) {
+    APP.filteredInvoices.forEach(function (inv) {
+      if (inv.status === 'Batal') return;
+      if (isChecked) APP.selectedSet.add(inv.invoice);
+      else APP.selectedSet.delete(inv.invoice);
+    });
+    renderHistoryTable();
+  }
+
+  function clearSelection() {
+    APP.selectedSet.clear();
+    document.getElementById('chk-select-all').checked = false;
+    renderHistoryTable();
+  }
+
+  function updateBatchCounters() {
+    let total = 0;
+    let count = 0;
+    APP.allInvoices.forEach(function (inv) {
+      if (APP.selectedSet.has(inv.invoice)) {
+        count++;
+        total += inv.totalRp || 0;
+      }
+    });
+    document.getElementById('lbl-selected-count').textContent = String(count);
+    document.getElementById('lbl-btn-sel-count').textContent = String(count);
+    document.getElementById('lbl-selected-total').textContent = fmtRp(total);
+    document.getElementById('btn-print-selected').disabled = count === 0;
+
+    const activeVisible = APP.filteredInvoices.filter(function (i) { return i.status !== 'Batal'; });
+    const allChecked = activeVisible.length > 0 && activeVisible.every(function (i) { return APP.selectedSet.has(i.invoice); });
+    document.getElementById('chk-select-all').checked = allChecked;
+  }
+
+  function toggleBulkInput() {
+    document.getElementById('bulk-invoice-box').classList.toggle('open');
+  }
+
+  function selectInvoicesFromBulk(andPrintImmediately) {
+    const rawList = document.getElementById('bulk-invoice-textarea').value.trim();
+    const rangeFrom = document.getElementById('bulk-range-from').value.trim();
+    const rangeTo = document.getElementById('bulk-range-to').value.trim();
+
+    let matched = [];
+    if (rawList) {
+      const tokens = rawList.split(/[\s,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      const tokenSet = new Set(tokens);
+      matched = APP.allInvoices.filter(function (inv) { return tokenSet.has(inv.invoice); });
+    } else if (rangeFrom || rangeTo) {
+      const lo = rangeFrom || '';
+      const hi = rangeTo || '99999999999999';
+      matched = APP.allInvoices.filter(function (inv) {
+        return inv.invoice >= lo && inv.invoice <= hi && inv.status !== 'Batal';
+      });
+    } else {
+      return showToast('Masukkan daftar nomor invoice atau rentang nomor invoice.', 'warn');
+    }
+
+    if (!matched.length) {
+      return showToast('Tidak ada nomor invoice yang cocok di sheet ' + APP.activeSheetName + '.', 'warn');
+    }
+
+    matched.forEach(function (inv) { APP.selectedSet.add(inv.invoice); });
+    renderHistoryTable();
+    showToast(matched.length + ' invoice berhasil ditandai.', 'success');
+
+    if (andPrintImmediately) {
+      openPrintPreview(matched);
+    }
+  }
+
+  function printSingleByNo(invNo) {
+    const inv = APP.allInvoices.find(function (i) { return i.invoice === invNo; });
+    if (!inv) return;
+    openPrintPreview([inv]);
+  }
+
+  function printSelectedInvoices() {
+    const list = APP.allInvoices.filter(function (inv) { return APP.selectedSet.has(inv.invoice); });
+    if (!list.length) return showToast('Pilih minimal 1 invoice terlebih dahulu.', 'warn');
+    openPrintPreview(list);
+  }
+
+  function printAllFiltered() {
+    const list = APP.filteredInvoices.filter(function (inv) { return inv.status !== 'Batal'; });
+    if (!list.length) return showToast('Tidak ada invoice aktif pada hasil filter.', 'warn');
+    openPrintPreview(list);
+  }
+
+  function openDetailModal(invNo) {
+    const inv = APP.allInvoices.find(function (i) { return i.invoice === invNo; });
+    if (!inv) return;
+    document.getElementById('dtl-inv-no').textContent = inv.invoice;
+    const rowsHtml = inv.items.map(function (it, idx) {
+      return '<tr><td>' + (idx + 1) + '</td><td><strong>' + escHtml(it.valas) + '</strong></td>' +
+        '<td class="num mono">' + fmtNum(it.rate) + '</td>' +
+        '<td class="num mono">' + fmtNum(it.qty) + '</td>' +
+        '<td class="num mono"><strong>' + fmtRp(it.total) + '</strong></td></tr>';
+    }).join('');
+
+    document.getElementById('dtl-body').innerHTML =
+      '<div class="cust-box" style="margin-top:0; margin-bottom:12px;">' +
+        '<div class="cust-box-grid">' +
+          '<div><strong>Tanggal:</strong> ' + escHtml(fmtDateIndo(inv.tanggal)) + '</div>' +
+          '<div><strong>Jenis:</strong> ' + escHtml(inv.jenis) + '</div>' +
+          '<div><strong>Customer:</strong> ' + escHtml(inv.nama) + ' (' + escHtml(inv.idCif || '-') + ')</div>' +
+          '<div><strong>No Tlp:</strong> ' + escHtml(inv.noTlp || '-') + '</div>' +
+          '<div><strong>Metode:</strong> ' + escHtml(inv.metode) + '</div>' +
+          '<div><strong>Kasir / Counter:</strong> ' + escHtml(inv.kasir) + ' / ' + escHtml(inv.counter) + '</div>' +
+          '<div><strong>Transfer:</strong> ' + fmtRp(inv.transfer) + '</div>' +
+          '<div><strong>Cash:</strong> ' + fmtRp(inv.cash) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>No</th><th>Valas</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Subtotal</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+      '<div style="text-align:right; font-size:16px; font-weight:800; margin-top:12px;">Total: ' + fmtRp(inv.totalRp) + '</div>';
+
+    document.getElementById('dtl-print-btn').onclick = function () {
+      closeModal('modal-detail');
+      openPrintPreview([inv]);
+    };
+    openModal('modal-detail');
+  }
+
+  function sendWhatsApp(invNo) {
+    const inv = APP.allInvoices.find(function (i) { return i.invoice === invNo; });
+    if (!inv || !inv.noTlp) return showToast('Nomor telepon customer kosong.', 'warn');
+    let phone = inv.noTlp.replace(/[^\d]/g, '');
+    if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+    const itemsText = inv.items.map(function (it) {
+      return '• ' + it.valas + ' ' + fmtNum(it.qty) + ' x ' + fmtNum(it.rate) + ' = ' + fmtRp(it.total);
+    }).join('\n');
+    const msg =
+      '*' + APP.profile.ptName + '*\n' +
+      'Invoice ' + (inv.jenis === 'Beli' ? 'Pembelian' : 'Penjualan') + ': *' + inv.invoice + '*\n' +
+      'Tanggal: ' + fmtDateIndo(inv.tanggal) + '\n' +
+      'Customer: ' + inv.nama + '\n\n' +
+      itemsText + '\n\n' +
+      '*Total: ' + fmtRp(inv.totalRp) + '*\n' +
+      'Terima kasih atas kunjungan Anda.';
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+  }
+
+  async function handleVoidInvoice(invNo) {
+    if (!confirm('Batalkan transaksi dengan No Invoice ' + invNo + '?')) return;
+    try {
+      await callServer('voidInvoice', invNo);
+      const target = APP.allInvoices.find(function (i) { return i.invoice === invNo; });
+      if (target) target.status = 'Batal';
+      APP.selectedSet.delete(invNo);
+      applyHistoryFilters();
+      recalculateLocalStats();
+      showToast('Invoice ' + invNo + ' dibatalkan.', 'success');
+    } catch (err) {
+      showToast('Gagal membatalkan: ' + err.message, 'error');
+    }
+  }
+
+  /* ==================== TAB 3: DATA CUSTOMER ==================== */
+  async function loadCustomerDirectory(query) {
+    try {
+      const list = await callServer('searchCustomers', query || '');
+      const tbody = document.getElementById('customer-dir-tbody');
+      if (!list || !list.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:var(--muted);">Belum ada data customer ditemukan.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(function (c, i) {
+        return '<tr>' +
+          '<td class="mono"><strong>' + escHtml(c.idCif) + '</strong></td>' +
+          '<td>' + escHtml(c.jenisNasabah) + '</td>' +
+          '<td><strong>' + escHtml(c.nama) + '</strong></td>' +
+          '<td class="mono">' + escHtml(c.noTlp) + '</td>' +
+          '<td class="mono">' + escHtml(c.noKtp || c.selainKtp || '-') + '</td>' +
+          '<td>' + escHtml(c.wargaNegara) + '</td>' +
+          '<td style="max-width:240px; font-size:12px;">' + escHtml(c.alamat) + '</td>' +
+          '<td><button type="button" class="btn btn-outline btn-sm" data-pick-cust="' + i + '">Pakai di Transaksi</button></td>' +
+        '</tr>';
+      }).join('');
+      tbody.querySelectorAll('[data-pick-cust]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectCustomer(list[Number(btn.dataset.pickCust)]);
+          switchTab('transaksi');
+        });
+      });
+    } catch (err) {
+      showToast('Gagal memuat customer: ' + err.message, 'error');
+    }
+  }
+
+  function openCustomerModal() {
+    document.getElementById('nc-tlp').value = document.getElementById('trx-no-tlp').value || '';
+    document.getElementById('nc-nama').value = '';
+    document.getElementById('nc-cif').value = '';
+    document.getElementById('nc-ktp').value = '';
+    document.getElementById('nc-alamat').value = '';
+    openModal('modal-customer');
+  }
+
+  async function submitNewCustomer() {
+    const tlp = document.getElementById('nc-tlp').value.trim();
+    const nama = document.getElementById('nc-nama').value.trim();
+    if (!tlp || !nama) return showToast('No Telepon dan Nama wajib diisi.', 'warn');
+
+    try {
+      const res = await callServer('saveCustomer', {
+        jenisNasabah: document.getElementById('nc-jenis').value,
+        noTlp: tlp,
+        idCif: document.getElementById('nc-cif').value.trim(),
+        nama: nama,
+        jenisKelamin: document.getElementById('nc-kelamin').value,
+        noKtp: document.getElementById('nc-ktp').value.trim(),
+        pekerjaan: document.getElementById('nc-pekerjaan').value.trim(),
+        wargaNegara: document.getElementById('nc-warga').value.trim(),
+        alamat: document.getElementById('nc-alamat').value.trim()
+      });
+      closeModal('modal-customer');
+      await selectCustomer(res.customer);
+      showToast('Customer ' + res.customer.idCif + ' berhasil ditambahkan!', 'success');
+    } catch (err) {
+      showToast('Gagal simpan customer: ' + err.message, 'error');
+    }
+  }
+
+  /* ==================== TAB 4: PENGATURAN ==================== */
+  function populateSettingsForm() {
+    document.getElementById('set-pt-name').value = APP.profile.ptName || '';
+    document.getElementById('set-pt-address').value = APP.profile.ptAddress || '';
+    document.getElementById('set-pt-phone').value = APP.profile.ptPhone || '';
+    document.getElementById('set-threshold').value = APP.profile.thresholdRp || 179900000;
+    document.getElementById('set-kasir').value = APP.profile.kasir || '';
+    document.getElementById('set-counter').value = APP.profile.counter || '';
+    document.getElementById('set-print-mode').value = APP.profile.printMode || 'full';
+    document.getElementById('set-print-orientation').value = APP.profile.printOrientation || 'portrait';
+    document.getElementById('set-print-copies').value = String(APP.profile.printCopies || 2);
+    document.getElementById('set-offset-x').value = APP.profile.offsetX || 0;
+    document.getElementById('set-offset-y').value = APP.profile.offsetY || 0;
+  }
+
+  async function saveAppSettings() {
+    const newProfile = {
+      ptName: document.getElementById('set-pt-name').value.trim(),
+      ptAddress: document.getElementById('set-pt-address').value.trim(),
+      ptPhone: document.getElementById('set-pt-phone').value.trim(),
+      thresholdRp: parseFloat(document.getElementById('set-threshold').value) || 179900000,
+      kasir: document.getElementById('set-kasir').value.trim(),
+      counter: document.getElementById('set-counter').value.trim(),
+      printMode: document.getElementById('set-print-mode').value,
+      printOrientation: document.getElementById('set-print-orientation').value,
+      printCopies: parseInt(document.getElementById('set-print-copies').value, 10) || 1,
+      offsetX: parseFloat(document.getElementById('set-offset-x').value) || 0,
+      offsetY: parseFloat(document.getElementById('set-offset-y').value) || 0
+    };
+    try {
+      const res = await callServer('saveSettings', newProfile);
+      APP.profile = Object.assign(APP.profile, res.profile || newProfile);
+      document.getElementById('hdr-pt-name').textContent = APP.profile.ptName;
+      document.getElementById('trx-kasir').value = APP.profile.kasir;
+      document.getElementById('trx-counter').value = APP.profile.counter;
+      updateThresholdIndicator();
+      showToast('Pengaturan berhasil disimpan.', 'success');
+    } catch (err) {
+      showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+    }
+  }
+
+  async function runSetupSheets() {
+    try {
+      const res = await callServer('setupSheets');
+      APP.activeSheetName = res.jualBeliSheet;
+      document.getElementById('hdr-sheet-badge').textContent = 'Sheet: ' + APP.activeSheetName;
+      showToast('Struktur sheet siap (' + res.jualBeliSheet + ').', 'success');
+    } catch (err) {
+      showToast('Gagal setup sheet: ' + err.message, 'error');
+    }
+  }
+
+  /* ==================== EPSON LX-310 (10cm x 14cm) PRINT ENGINE ==================== */
+  function openPrintPreview(invoices) {
+    if (!invoices || !invoices.length) return;
+    APP.printQueue = invoices;
+    document.getElementById('prt-mode').value = APP.profile.printMode || 'full';
+    document.getElementById('prt-orient').value = APP.profile.printOrientation || 'portrait';
+    document.getElementById('prt-copies').value = String(APP.profile.printCopies || 1);
+    document.getElementById('prt-off-x').value = APP.profile.offsetX || 0;
+    document.getElementById('prt-off-y').value = APP.profile.offsetY || 0;
+    rerenderPrintPreview();
+    openModal('modal-print');
+  }
+
+  function rerenderPrintPreview() {
+    const mode = document.getElementById('prt-mode').value;
+    const orient = document.getElementById('prt-orient').value;
+    const copies = parseInt(document.getElementById('prt-copies').value, 10) || 1;
+    const offX = parseFloat(document.getElementById('prt-off-x').value) || 0;
+    const offY = parseFloat(document.getElementById('prt-off-y').value) || 0;
+
+    // Update @page size dynamically for browser print driver (10cm x 14cm or 14cm x 10cm)
+    const pageCss = orient === 'landscape'
+      ? '@page { size: 140mm 100mm; margin: 0; }'
+      : '@page { size: 100mm 140mm; margin: 0; }';
+    document.getElementById('dynamic-page-style').textContent = pageCss;
+
+    const pagesHtml = [];
+    APP.printQueue.forEach(function (inv) {
+      for (let c = 0; c < copies; c++) {
+        pagesHtml.push(buildLx310PageHtml(inv, mode, orient, offX, offY, c + 1, copies));
+      }
+    });
+
+    const combined = pagesHtml.join('');
+    document.getElementById('print-preview-container').innerHTML = combined;
+    document.getElementById('print-stage').innerHTML = combined;
+    document.getElementById('prt-page-info').textContent =
+      APP.printQueue.length + ' invoice × ' + copies + ' rangkap = ' + pagesHtml.length + ' halaman';
+  }
+
+  function buildLx310PageHtml(inv, mode, orient, offX, offY, copyIdx, totalCopies) {
+    const isBeli = inv.jenis === 'Beli';
+    const invTitle = isBeli ? 'INVOICE PEMBELIAN' : 'INVOICE PENJUALAN';
+    const ncrPrefix = isBeli ? 'Inv Pembelian |' : 'Inv Penjualan |';
+    const overThreshold = inv.thresholdStatus === 'Melebihi Threshold';
+    const thresholdMsg = overThreshold
+      ? 'Transaksi anda sudah melebihi batas threshold, segera isikan underline'
+      : 'Transaksi anda belum melebihi batas threshold';
+
+    if (mode === 'ncr') {
+      // Exact pre-printed NCR coordinates inspired by APV MC online.xlsm (nota_transaksi_2)
+      const itemsHtml = inv.items.slice(0, 7).map(function (it) {
+        return '<div class="ncr-item-row">' +
+          '<span>' + escHtml(it.valas) + '</span>' +
+          '<span class="num">' + fmtNum(it.rate) + '</span>' +
+          '<span class="num">' + fmtNum(it.qty) + '</span>' +
+          '<span class="num"><strong>' + fmtNum(it.total) + '</strong></span>' +
+        '</div>';
+      }).join('');
+
+      return '<div class="lx310-page ' + (orient === 'landscape' ? 'landscape' : '') + '">' +
+        '<div class="lx-ncr-canvas" style="transform: translate(' + offX + 'mm, ' + offY + 'mm);">' +
+          '<div class="ncr-guide-badge">NCR Pre-Printed Overlay · 10×14cm' + (totalCopies > 1 ? ' (Copy ' + copyIdx + ')' : '') + '</div>' +
+          '<div class="ncr-field" style="top:3mm; right:4mm; font-weight:700;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</div>' +
+          '<div class="ncr-field" style="top:13mm; right:4mm; font-weight:700;">' + ncrPrefix + ' ' + escHtml(inv.invoice) + '</div>' +
+          '<div class="ncr-table-area">' + itemsHtml + '</div>' +
+          '<div class="ncr-field" style="top:64mm; left:18mm; max-width:50mm; overflow:hidden; text-overflow:ellipsis;">' + escHtml(inv.nama) + '</div>' +
+          '<div class="ncr-field" style="top:64mm; right:4mm; font-weight:700; font-size:9.5pt;">' + fmtNum(inv.totalRp) + '</div>' +
+          '<div class="ncr-field" style="top:70mm; left:18mm;">' + escHtml(inv.noTlp) + '</div>' +
+          '<div class="ncr-field" style="top:78mm; left:18mm;">' + escHtml(inv.wargaNegara || 'INDONESIA') + '</div>' +
+          '<div class="ncr-field" style="top:84mm; left:4mm; right:4mm; display:grid; grid-template-columns: 33mm 12mm 14mm 1fr; gap:1mm; align-items:start; white-space:normal;">' +
+            '<div style="font-size:6.8pt; line-height:1.15; padding-left:10mm; overflow:hidden;">' + escHtml(inv.alamat) + '</div>' +
+            '<div style="font-size:7pt; text-align:center;">kasir<br><strong>' + escHtml(inv.kasir) + '</strong></div>' +
+            '<div style="font-size:7pt; text-align:center;">counter<br><strong>' + escHtml(inv.counter) + '</strong></div>' +
+            '<div style="font-size:6.6pt; text-align:right; overflow:hidden; word-break:break-word;">' + escHtml(inv.noTlpPenerima || inv.noTlp) + '<br><strong>' + escHtml(inv.namaPenerima || inv.nama) + '</strong></div>' +
+          '</div>' +
+          '<div class="ncr-field" style="top:99mm; left:4mm; right:4mm; white-space:normal; font-size:6.8pt;">' + escHtml(thresholdMsg) + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    // FULL STRUCTURED LX-310 10cm x 14cm RECEIPT
+    const itemRows = inv.items.map(function (it, idx) {
+      return '<tr>' +
+        '<td>' + (idx + 1) + '.' + escHtml(it.valas) + '</td>' +
+        '<td class="num">' + fmtNum(it.rate) + '</td>' +
+        '<td class="num">' + fmtNum(it.qty) + '</td>' +
+        '<td class="num"><strong>' + fmtNum(it.total) + '</strong></td>' +
+      '</tr>';
+    }).join('');
+
+    return '<div class="lx310-page ' + (orient === 'landscape' ? 'landscape' : '') + '">' +
+      '<div style="transform: translate(' + offX + 'mm, ' + offY + 'mm);">' +
+        '<div class="lx-header">' +
+          '<div class="lx-pt">' + escHtml(APP.profile.ptName) + '</div>' +
+          '<div class="lx-addr">' + escHtml(APP.profile.ptAddress) + ' | Tlp: ' + escHtml(APP.profile.ptPhone) + '</div>' +
+          '<div class="lx-inv-title">' + invTitle + '</div>' +
+          '<div class="lx-meta-row">' +
+            '<span>No: ' + escHtml(inv.invoice) + '</span>' +
+            '<span>Tgl: ' + escHtml(fmtDateIndo(inv.tanggal)) + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="lx-cust">' +
+          '<div class="lx-cust-row"><span class="lx-cust-lbl">CIF/Tlp</span><span class="lx-cust-val">: ' + escHtml(inv.idCif || '-') + ' / ' + escHtml(inv.noTlp || '-') + ' (' + escHtml(inv.jenisNasabah || 'personal') + ')</span></div>' +
+          '<div class="lx-cust-row"><span class="lx-cust-lbl">Nama</span><span class="lx-cust-val">: <strong>' + escHtml(inv.nama) + '</strong></span></div>' +
+          '<div class="lx-cust-row"><span class="lx-cust-lbl">Warga</span><span class="lx-cust-val">: ' + escHtml(inv.wargaNegara || 'INDONESIA') + '</span></div>' +
+          (inv.alamat ? '<div class="lx-cust-row"><span class="lx-cust-lbl">Alamat</span><span class="lx-cust-val">: ' + escHtml(inv.alamat) + '</span></div>' : '') +
+        '</div>' +
+
+        '<table class="lx-table">' +
+          '<thead><tr><th>Valas</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Jumlah (Rp)</th></tr></thead>' +
+          '<tbody>' + itemRows + '</tbody>' +
+        '</table>' +
+
+        '<div class="lx-total-row">' +
+          '<span>TOTAL Rp</span>' +
+          '<span>' + fmtNum(inv.totalRp) + '</span>' +
+        '</div>' +
+
+        '<div class="lx-pay-info">' +
+          '<span>Bayar: ' + escHtml(inv.metode || 'Cash') + '</span>' +
+          '<span>' + (inv.transfer > 0 ? 'Trf:' + fmtNum(inv.transfer) + ' ' : '') + (inv.cash > 0 ? 'Cash:' + fmtNum(inv.cash) : '') + '</span>' +
+        '</div>' +
+        '<div class="lx-threshold">* ' + escHtml(thresholdMsg) + '</div>' +
+      '</div>' +
+
+      '<div style="transform: translate(' + offX + 'mm, ' + offY + 'mm);">' +
+        '<div class="lx-sign-grid">' +
+          '<div><div>Kasir</div><div class="lx-sign-space"></div><div>(' + escHtml(inv.kasir || '-') + ')</div></div>' +
+          '<div><div>Counter</div><div class="lx-sign-space"></div><div>(' + escHtml(inv.counter || '-') + ')</div></div>' +
+          '<div><div>Penerima</div><div class="lx-sign-space"></div><div>(' + escHtml(inv.namaPenerima || inv.nama) + ')</div></div>' +
+        '</div>' +
+        '<div class="lx-footer-note">PERHATIAN: Tidak melayani klaim setelah keluar konter · Terima kasih' + (totalCopies > 1 ? ' · Hal ' + copyIdx + '/' + totalCopies : '') + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function executeBrowserPrint() {
+    window.print();
+  }
+</script>

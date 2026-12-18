@@ -1,0 +1,10 @@
+# Reference Excel workbook (large binary / internal data)
+APV MC online.xlsm
+*.xlsm
+*.xlsx
+
+# Clasp local binding & Node
+.clasp.json
+node_modules/
+.DS_Store
+Thumbs.db
