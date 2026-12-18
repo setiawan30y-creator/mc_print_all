@@ -756,6 +756,26 @@
     margin-top: 1mm;
   }
 
+  /* APV pre-printed single-note overlay: 165 x 107.5 mm, text only */
+  .lx310-page.nota165 {
+    width:165mm; height:107.5mm; padding:0; display:block;
+    font-family:Arial,Helvetica,sans-serif; font-size:8pt; line-height:1.1;
+  }
+  .apv-template-canvas {
+    position:relative; width:165mm; height:107.5mm; overflow:hidden;
+    color:#000; font-family:Arial,Helvetica,sans-serif; font-size:8pt;
+  }
+  .apv-tpl-field { position:absolute; white-space:nowrap; overflow:hidden; }
+  .apv-tpl-right { text-align:right; }
+  .apv-template-guides {
+    position:absolute; top:1mm; left:2mm; color:#64748b; font-size:5.5pt;
+    border:0.2mm dashed #94a3b8; padding:0.3mm 0.8mm;
+  }
+  .apv-preview-warning {
+    position:absolute; left:3mm; bottom:1mm; color:#b91c1c;
+    font-size:7pt; font-weight:700;
+  }
+
   /* NCR Pre-Printed Overlay Mode (matches APV MC online.xlsm nota_transaksi_2) */
   .lx-ncr-canvas {
     position: relative;
@@ -814,7 +834,7 @@
       page-break-after: auto;
       break-after: auto;
     }
-    .ncr-guide-badge {
+    .ncr-guide-badge, .apv-template-guides, .apv-preview-warning {
       display: none !important;
     }
   }
