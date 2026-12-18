@@ -24,7 +24,10 @@ const state = {
     printOrientation: 'portrait',
     printCopies: 2,
     offsetX: 0,
-    offsetY: 0
+    offsetY: 0,
+    defaultPrinter: 'lx310',
+    lx310Orientation: 'portrait', lx310Copies: 2, lx310OffsetX: 0, lx310OffsetY: 0,
+    lx3210PaperSize: 'nota165', lx3210Mode: 'template', lx3210Orientation: 'landscape', lx3210Copies: 1, lx3210OffsetX: 0, lx3210OffsetY: 0
   },
   valasList: [
     { no: 1, code: 'USD', country: 'United States Dollar' },
