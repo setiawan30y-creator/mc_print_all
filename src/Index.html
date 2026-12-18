@@ -60,7 +60,7 @@
       <div class="sb-footer">
         <div class="sb-footer-card">
           <div>Printer: <strong>Epson LX-310</strong></div>
-          <div>Kertas: <strong id="sb-paper-label">10cm × 14cm</strong></div>
+          <div>Printer: <strong id="sb-paper-label">Epson LX-310</strong></div>
           <div>Petugas: <strong id="sb-staff-label">Ajayx / yayan</strong></div>
         </div>
       </div>
@@ -497,27 +497,27 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>Setting Printer Epson LX-310 — Nota 10×14cm / A4</span></div>
+          <div class="card-title"><span>Pilihan Printer Nota</span></div>
           <div class="form-row">
             <div class="field">
-              <label>Ukuran Kertas Default</label>
+              <label>Printer Default</label>
               <select id="set-paper-size" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <option value="receipt">Nota Kecil (10 × 14 cm)</option>
-                <option value="a4">A4 (21 × 29,7 cm)</option>
+                <option value="a4">Epson L3210 — Kertas A4 (21 × 29,7 cm)</option>
+                <option value="receipt">Epson LX-310 — Continuous Form (10 × 14 cm)</option>
               </select>
             </div>
             <div class="field">
               <label>Mode Cetak Default</label>
               <select id="set-print-mode">
-                <option value="full">Struk Lengkap (Kertas Polos)</option>
-                <option value="ncr">Form NCR Pre-Printed (Posisi nota_transaksi_2)</option>
+                <option value="full">Nota Lengkap</option>
+                <option value="ncr">Form Continuous / NCR Pre-Printed</option>
               </select>
             </div>
             <div class="field">
               <label>Orientasi Kertas</label>
               <select id="set-print-orientation" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <option value="portrait">Portrait (A4 / nota kecil)</option>
-                <option value="landscape">Landscape (nota kecil 14 × 10 cm)</option>
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape (hanya LX-310)</option>
               </select>
             </div>
           </div>
@@ -540,11 +540,11 @@
           </div>
 
           <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:12px;">
-            <strong>Tips Driver Windows Epson LX-310:</strong>
+            <strong>Petunjuk Driver Printer:</strong>
             <ol style="margin:6px 0 0 18px; padding:0;">
-              <li>Untuk nota kecil, buat ukuran custom <strong>100 × 140 mm</strong> pada <em>Printing Preferences → User Defined Paper</em>.</li>
-              <li>Untuk nota A4, pilih ukuran <strong>A4 (210 × 297 mm)</strong> pada driver dan gunakan pemasukan lembar tunggal / manual feed.</li>
-              <li>Saat dialog Print Browser muncul: pilih <strong>EPSON LX-310</strong>, Paper Size sesuai pilihan, Margins = <strong>None</strong>, Scale = <strong>100%</strong>, dan matikan <em>Headers and footers</em>.</li>
+              <li><strong>Epson L3210:</strong> pilih printer EPSON L3210 dan ukuran kertas A4 (210 × 297 mm).</li>
+              <li><strong>Epson LX-310:</strong> gunakan tractor feed / continuous form dengan ukuran form 100 × 140 mm (10 × 14 cm).</li>
+              <li>Di dialog cetak, pastikan printer sesuai pilihan, Paper Size sesuai, Scale = <strong>100%</strong>, dan matikan <em>Headers and footers</em>.</li>
             </ol>
           </div>
 
@@ -643,31 +643,31 @@
   <div id="modal-print" class="modal-backdrop">
     <div class="modal modal-lg">
       <div class="modal-header">
-        <span>Preview Cetak Epson LX-310 — <span id="prt-paper-label">10 × 14 cm</span> (<span id="prt-page-info">1 halaman</span>)</span>
+        <span>Preview Cetak — <span id="prt-paper-label">Epson LX-310 · Continuous Form 10 × 14 cm</span> (<span id="prt-page-info">1 halaman</span>)</span>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
       </div>
       <div class="modal-body">
         <div class="print-toolbar">
           <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <label style="font-size:12px; font-weight:600;">
-              Kertas:
+              Printer:
               <select id="prt-paper-size" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
-                <option value="receipt">Nota 10×14cm</option>
-                <option value="a4">A4 (21×29,7cm)</option>
+                <option value="a4">Epson L3210 — A4</option>
+                <option value="receipt">Epson LX-310 — Continuous Form 10×14cm</option>
               </select>
             </label>
             <label style="font-size:12px; font-weight:600;">
               Mode:
               <select id="prt-mode" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
-                <option value="full">Struk Lengkap</option>
-                <option value="ncr">Form NCR Pre-Printed (LX310)</option>
+                <option value="full">Nota Lengkap</option>
+                <option value="ncr">Form Continuous / NCR (LX-310)</option>
               </select>
             </label>
             <label style="font-size:12px; font-weight:600;">
               Orientasi:
               <select id="prt-orient" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
                 <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape (nota kecil saja)</option>
+                <option value="landscape">Landscape (hanya LX-310)</option>
               </select>
             </label>
             <label style="font-size:12px; font-weight:600;">
