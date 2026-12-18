@@ -9,52 +9,95 @@
 </head>
 <body>
 
-  <!-- TOP HEADER -->
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-logo">APV</div>
-      <div>
-        <div class="brand-title" id="hdr-pt-name">PT ALMARA PUTRA VALASINDO</div>
-        <div class="brand-sub">
-          <span>Transaksi Jual-Beli &amp; Print Epson LX-310 (10cm × 14cm)</span>
-          <span class="sheet-pill" id="hdr-sheet-badge">Sheet: jual-beli</span>
+  <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+
+  <div class="app-shell">
+    <!-- SIDEBAR MENU -->
+    <aside id="app-sidebar" class="sidebar">
+      <div class="sb-brand">
+        <div class="sb-brand-left">
+          <div class="brand-logo">APV</div>
+          <div class="sb-brand-info">
+            <div style="font-weight:700; font-size:13.5px; color:#fff; white-space:nowrap;">APV MC Online</div>
+            <div style="font-size:11px; color:#94a3b8;">Money Changer POS</div>
+          </div>
+        </div>
+        <button type="button" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Perkecil / Perbesar Sidebar">⇄</button>
+      </div>
+
+      <nav class="sb-nav">
+        <div class="sb-section-lbl">Menu Utama</div>
+        <button type="button" class="tab-btn active" data-tab="transaksi" onclick="switchTab('transaksi')">
+          <span class="sb-icon">💱</span>
+          <span class="sb-text">Transaksi Jual-Beli</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="riwayat" onclick="switchTab('riwayat')">
+          <span class="sb-icon">🧾</span>
+          <span class="sb-text">Riwayat &amp; Print Massal</span>
+          <span class="tab-badge" id="badge-inv-count">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="customer" onclick="switchTab('customer')">
+          <span class="sb-icon">👥</span>
+          <span class="sb-text">Data Customer</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="pengaturan" onclick="switchTab('pengaturan')">
+          <span class="sb-icon">⚙️</span>
+          <span class="sb-text">Pengaturan &amp; LX-310</span>
+        </button>
+
+        <div class="sb-section-lbl">Aksi Cepat</div>
+        <button type="button" class="tab-btn" onclick="openCustomerModal()">
+          <span class="sb-icon">➕</span>
+          <span class="sb-text">Tambah Customer Baru</span>
+        </button>
+        <button type="button" class="tab-btn" onclick="quickBatchPrintFromSidebar()">
+          <span class="sb-icon">🖨️</span>
+          <span class="sb-text">Print Pilihan</span>
+          <span class="tab-badge" id="sb-sel-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sb-footer">
+        <div class="sb-footer-card">
+          <div>Printer: <strong>Epson LX-310</strong></div>
+          <div>Kertas: <strong>10cm × 14cm</strong></div>
+          <div>Petugas: <strong id="sb-staff-label">Ajayx / yayan</strong></div>
         </div>
       </div>
-    </div>
-    <div class="kpi-strip">
-      <div class="kpi-chip beli">
-        <div class="k-lbl">Beli Hari Ini</div>
-        <div class="k-val" id="kpi-beli">Rp 0</div>
-      </div>
-      <div class="kpi-chip jual">
-        <div class="k-lbl">Jual Hari Ini</div>
-        <div class="k-val" id="kpi-jual">Rp 0</div>
-      </div>
-      <div class="kpi-chip">
-        <div class="k-lbl">Invoice Hari Ini</div>
-        <div class="k-val" id="kpi-count">0</div>
-      </div>
-    </div>
-  </header>
+    </aside>
 
-  <!-- TABS -->
-  <nav class="nav-tabs">
-    <button class="tab-btn active" data-tab="transaksi" onclick="switchTab('transaksi')">
-      💱 Transaksi Jual-Beli
-    </button>
-    <button class="tab-btn" data-tab="riwayat" onclick="switchTab('riwayat')">
-      🧾 Riwayat &amp; Print Massal <span class="tab-badge" id="badge-inv-count">0</span>
-    </button>
-    <button class="tab-btn" data-tab="customer" onclick="switchTab('customer')">
-      👥 Data Customer
-    </button>
-    <button class="tab-btn" data-tab="pengaturan" onclick="switchTab('pengaturan')">
-      ⚙️ Pengaturan &amp; Printer LX-310
-    </button>
-  </nav>
+    <!-- MAIN CONTENT AREA -->
+    <div class="main-area">
+      <!-- TOP HEADER -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar(true)" aria-label="Buka Menu">☰</button>
+          <div>
+            <div class="brand-title" id="hdr-pt-name">PT ALMARA PUTRA VALASINDO</div>
+            <div class="brand-sub">
+              <span id="hdr-active-page">Transaksi Jual-Beli Valas</span>
+              <span class="sheet-pill" id="hdr-sheet-badge">Sheet: jual-beli</span>
+            </div>
+          </div>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-chip beli">
+            <div class="k-lbl">Beli Hari Ini</div>
+            <div class="k-val" id="kpi-beli">Rp 0</div>
+          </div>
+          <div class="kpi-chip jual">
+            <div class="k-lbl">Jual Hari Ini</div>
+            <div class="k-val" id="kpi-jual">Rp 0</div>
+          </div>
+          <div class="kpi-chip">
+            <div class="k-lbl">Invoice Hari Ini</div>
+            <div class="k-val" id="kpi-count">0</div>
+          </div>
+        </div>
+      </header>
 
-  <!-- MAIN CONTENT -->
-  <main class="container">
+      <!-- MAIN CONTAINER -->
+      <main class="container">
 
     <!-- TAB 1: TRANSAKSI JUAL-BELI -->
     <section id="tab-transaksi" class="tab-panel active">
@@ -506,7 +549,9 @@
       </div>
     </section>
 
-  </main>
+      </main>
+    </div>
+  </div>
 
   <!-- MODAL: TAMBAH CUSTOMER BARU -->
   <div id="modal-customer" class="modal-backdrop">
