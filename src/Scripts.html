@@ -130,7 +130,7 @@
     transaksi: 'Transaksi Jual-Beli Valas',
     riwayat: 'Riwayat Transaksi & Print Massal',
     customer: 'Database Customer',
-    pengaturan: 'Pengaturan & Printer Epson LX-310'
+    pengaturan: 'Pengaturan Printer'
   };
 
   function switchTab(tabName) {
@@ -862,52 +862,24 @@
     document.getElementById('set-threshold').value = APP.profile.thresholdRp || 179900000;
     document.getElementById('set-kasir').value = APP.profile.kasir || '';
     document.getElementById('set-counter').value = APP.profile.counter || '';
-    document.getElementById('set-paper-size').value = APP.profile.printPaperSize || 'receipt';
-    document.getElementById('set-print-mode').value = APP.profile.printMode || 'full';
-    document.getElementById('set-print-orientation').value = APP.profile.printOrientation || 'portrait';
-    syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode');
-    document.getElementById('set-print-copies').value = String(APP.profile.printCopies || 2);
-    document.getElementById('set-print-copies').disabled = APP.profile.printPaperSize === 'nota165';
-    if (APP.profile.printPaperSize === 'nota165') document.getElementById('set-print-copies').value = '1';
-    document.getElementById('set-offset-x').value = APP.profile.offsetX || 0;
-    document.getElementById('set-offset-y').value = APP.profile.offsetY || 0;
+
+    // Separate printer profiles; legacy values are used only as migration fallback.
+    document.getElementById('lx310-orientation').value = APP.profile.lx310Orientation || (APP.profile.printPaperSize === 'receipt' ? APP.profile.printOrientation : 'portrait') || 'portrait';
+    document.getElementById('lx310-copies').value = String(APP.profile.lx310Copies || (APP.profile.printPaperSize === 'receipt' ? APP.profile.printCopies : 2) || 2);
+    document.getElementById('lx310-offset-x').value = APP.profile.lx310OffsetX != null ? APP.profile.lx310OffsetX : (APP.profile.printPaperSize === 'receipt' ? APP.profile.offsetX || 0 : 0);
+    document.getElementById('lx310-offset-y').value = APP.profile.lx310OffsetY != null ? APP.profile.lx310OffsetY : (APP.profile.printPaperSize === 'receipt' ? APP.profile.offsetY || 0 : 0);
+
+    document.getElementById('lx3210-paper').value = APP.profile.lx3210PaperSize || (APP.profile.printPaperSize === 'a4' || APP.profile.printPaperSize === 'nota165' ? APP.profile.printPaperSize : 'nota165');
+    document.getElementById('lx3210-mode').value = APP.profile.lx3210Mode || (APP.profile.printPaperSize === 'nota165' ? 'template' : 'full');
+    document.getElementById('lx3210-orientation').value = APP.profile.lx3210Orientation || (APP.profile.printPaperSize === 'a4' ? 'portrait' : 'landscape');
+    document.getElementById('lx3210-copies').value = String(APP.profile.lx3210Copies || 1);
+    document.getElementById('lx3210-offset-x').value = APP.profile.lx3210OffsetX || 0;
+    document.getElementById('lx3210-offset-y').value = APP.profile.lx3210OffsetY || 0;
+    document.getElementById('set-default-printer').value = APP.profile.defaultPrinter || (APP.profile.printPaperSize === 'receipt' ? 'lx310' : 'lx3210');
     updateSidebarPaperLabel(APP.profile.printPaperSize || 'receipt');
   }
 
-  function syncPaperSettings(paperId, orientationId, modeId) {
-    const paper = document.getElementById(paperId);
-    const orientation = document.getElementById(orientationId);
-    const mode = document.getElementById(modeId);
-    if (!paper || !orientation || !mode) return;
-    const isA4 = paper.value === 'a4';
-    const isTemplate = paper.value === 'nota165';
-    const copiesSetting = document.getElementById('set-print-copies');
-    if (copiesSetting) {
-      copiesSetting.disabled = isTemplate;
-      if (isTemplate) copiesSetting.value = '1';
-    }
-    const landscape = orientation.querySelector('option[value="landscape"]');
-    const ncr = mode.querySelector('option[value="ncr"]');
-    if (landscape) landscape.disabled = isA4;
-    if (ncr) ncr.disabled = isA4 || isTemplate;
-    const templateMode = mode.querySelector('option[value="template"]');
-    if (templateMode) templateMode.disabled = !isTemplate;
-    if (isTemplate) {
-      orientation.value = 'landscape';
-      mode.value = 'template';
-    } else if (isA4) {
-      orientation.value = 'portrait';
-      mode.value = 'full';
-    }
-  }
-
-  function updateSidebarPaperLabel(paperSize) {
-    const el = document.getElementById('sb-paper-label');
-    if (el) el.textContent = paperSize === 'nota165' ? 'Epson L3210 · Nota 16,5 × 10,75 cm' : (paperSize === 'a4' ? 'Epson L3210 · A4' : 'Epson LX-310 · Continuous Form 10 × 14 cm');
-  }
-
   async function saveAppSettings() {
-    syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode');
     const newProfile = {
       ptName: document.getElementById('set-pt-name').value.trim(),
       ptAddress: document.getElementById('set-pt-address').value.trim(),
@@ -915,13 +887,25 @@
       thresholdRp: parseFloat(document.getElementById('set-threshold').value) || 179900000,
       kasir: document.getElementById('set-kasir').value.trim(),
       counter: document.getElementById('set-counter').value.trim(),
-      printPaperSize: document.getElementById('set-paper-size').value,
-      printMode: document.getElementById('set-print-mode').value,
-      printOrientation: document.getElementById('set-print-orientation').value,
-      printCopies: document.getElementById('set-paper-size').value === 'nota165' ? 1 : (parseInt(document.getElementById('set-print-copies').value, 10) || 1),
-      offsetX: parseFloat(document.getElementById('set-offset-x').value) || 0,
-      offsetY: parseFloat(document.getElementById('set-offset-y').value) || 0
+      defaultPrinter: document.getElementById('set-default-printer').value,
+      lx310Orientation: document.getElementById('lx310-orientation').value,
+      lx310Copies: parseInt(document.getElementById('lx310-copies').value, 10) || 1,
+      lx310OffsetX: parseFloat(document.getElementById('lx310-offset-x').value) || 0,
+      lx310OffsetY: parseFloat(document.getElementById('lx310-offset-y').value) || 0,
+      lx3210PaperSize: document.getElementById('lx3210-paper').value,
+      lx3210Mode: document.getElementById('lx3210-mode').value,
+      lx3210Orientation: document.getElementById('lx3210-orientation').value,
+      lx3210Copies: parseInt(document.getElementById('lx3210-copies').value, 10) || 1,
+      lx3210OffsetX: parseFloat(document.getElementById('lx3210-offset-x').value) || 0,
+      lx3210OffsetY: parseFloat(document.getElementById('lx3210-offset-y').value) || 0
     };
+    const isLx3210 = newProfile.defaultPrinter === 'lx3210';
+    newProfile.printPaperSize = isLx3210 ? newProfile.lx3210PaperSize : 'receipt';
+    newProfile.printMode = isLx3210 ? newProfile.lx3210Mode : 'full';
+    newProfile.printOrientation = isLx3210 ? newProfile.lx3210Orientation : newProfile.lx310Orientation;
+    newProfile.printCopies = isLx3210 ? (newProfile.lx3210PaperSize === 'nota165' ? 1 : newProfile.lx3210Copies) : newProfile.lx310Copies;
+    newProfile.offsetX = isLx3210 ? newProfile.lx3210OffsetX : newProfile.lx310OffsetX;
+    newProfile.offsetY = isLx3210 ? newProfile.lx3210OffsetY : newProfile.lx310OffsetY;
     try {
       const res = await callServer('saveSettings', newProfile);
       APP.profile = Object.assign(APP.profile, res.profile || newProfile);
@@ -931,7 +915,7 @@
       document.getElementById('trx-counter').value = APP.profile.counter;
       document.getElementById('sb-staff-label').textContent = (APP.profile.kasir || '-') + ' / ' + (APP.profile.counter || '-');
       updateThresholdIndicator();
-      showToast('Pengaturan berhasil disimpan.', 'success');
+      showToast('Pengaturan kedua printer berhasil disimpan secara terpisah.', 'success');
     } catch (err) {
       showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
     }
@@ -952,12 +936,14 @@
   function openPrintPreview(invoices) {
     if (!invoices || !invoices.length) return;
     APP.printQueue = invoices;
-    document.getElementById('prt-paper-size').value = APP.profile.printPaperSize || 'receipt';
-    document.getElementById('prt-mode').value = APP.profile.printMode || 'full';
-    document.getElementById('prt-orient').value = APP.profile.printOrientation || 'portrait';
-    document.getElementById('prt-copies').value = String(APP.profile.printCopies || 1);
-    document.getElementById('prt-off-x').value = APP.profile.offsetX || 0;
-    document.getElementById('prt-off-y').value = APP.profile.offsetY || 0;
+    const useLx3210 = (APP.profile.defaultPrinter || (APP.profile.printPaperSize === 'receipt' ? 'lx310' : 'lx3210')) === 'lx3210';
+    const paper = useLx3210 ? (APP.profile.lx3210PaperSize || 'nota165') : 'receipt';
+    document.getElementById('prt-paper-size').value = paper;
+    document.getElementById('prt-mode').value = useLx3210 ? (APP.profile.lx3210Mode || (paper === 'nota165' ? 'template' : 'full')) : 'full';
+    document.getElementById('prt-orient').value = useLx3210 ? (APP.profile.lx3210Orientation || (paper === 'nota165' ? 'landscape' : 'portrait')) : (APP.profile.lx310Orientation || 'portrait');
+    document.getElementById('prt-copies').value = String(useLx3210 ? (APP.profile.lx3210Copies || 1) : (APP.profile.lx310Copies || 2));
+    document.getElementById('prt-off-x').value = useLx3210 ? (APP.profile.lx3210OffsetX || 0) : (APP.profile.lx310OffsetX || 0);
+    document.getElementById('prt-off-y').value = useLx3210 ? (APP.profile.lx3210OffsetY || 0) : (APP.profile.lx310OffsetY || 0);
     rerenderPrintPreview();
     openModal('modal-print');
   }
