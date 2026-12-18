@@ -633,6 +633,7 @@ function getTransactions(filters) {
         nama: toStr_(cols.nama >= 0 ? r[cols.nama] : '') || (custInfo ? custInfo.nama : ''),
         wargaNegara: toStr_(cols.wargaNegara >= 0 ? r[cols.wargaNegara] : '') || (custInfo ? custInfo.wargaNegara : 'INDONESIA'),
         alamat: toStr_(cols.alamat >= 0 ? r[cols.alamat] : '') || (custInfo ? custInfo.alamat : ''),
+        pekerjaan: custInfo ? toStr_(custInfo.pekerjaan).toUpperCase() : '',
         jenisNasabah: toStr_(cols.jenisNasabah >= 0 ? r[cols.jenisNasabah] : '') || (custInfo ? custInfo.jenisNasabah : 'personal'),
         metode: toStr_(cols.metode >= 0 ? r[cols.metode] : ''),
         transfer: transferVal,
