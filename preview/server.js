@@ -19,6 +19,7 @@ const state = {
     counter: 'yayan',
     userLogin: 'yayan',
     thresholdRp: 179900000,
+    printPaperSize: 'receipt',
     printMode: 'full',
     printOrientation: 'portrait',
     printCopies: 2,
