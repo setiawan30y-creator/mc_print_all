@@ -25,8 +25,9 @@ var DEFAULT_PROFILE = {
   counter: 'yayan',
   userLogin: 'yayan',
   thresholdRp: 179900000,
-  printMode: 'full',       // 'full' | 'ncr'
-  printOrientation: 'portrait', // 'portrait' (10x14cm) | 'landscape' (14x10cm)
+  printPaperSize: 'receipt', // 'receipt' (10x14cm) | 'a4' (210x297mm)
+  printMode: 'full',       // 'full' | 'ncr' (NCR hanya untuk nota kecil)
+  printOrientation: 'portrait', // A4 hanya portrait pada LX-310; nota kecil mendukung landscape
   printCopies: 2,
   offsetX: 0,
   offsetY: 0
