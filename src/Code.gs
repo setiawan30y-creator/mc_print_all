@@ -25,12 +25,23 @@ var DEFAULT_PROFILE = {
   counter: 'yayan',
   userLogin: 'yayan',
   thresholdRp: 179900000,
-  printPaperSize: 'receipt', // 'receipt' = Epson LX-310 continuous form 10x14cm | 'a4' = Epson L3210 A4
-  printMode: 'full',       // 'full' | 'ncr' (NCR hanya untuk nota kecil)
-  printOrientation: 'portrait', // A4 portrait pada L3210; LX-310 dapat landscape bila diperlukan
+  printPaperSize: 'receipt',
+  printMode: 'full',
+  printOrientation: 'portrait',
   printCopies: 2,
   offsetX: 0,
-  offsetY: 0
+  offsetY: 0,
+  defaultPrinter: 'lx310',
+  lx310Orientation: 'portrait',
+  lx310Copies: 2,
+  lx310OffsetX: 0,
+  lx310OffsetY: 0,
+  lx3210PaperSize: 'nota165',
+  lx3210Mode: 'template',
+  lx3210Orientation: 'landscape',
+  lx3210Copies: 1,
+  lx3210OffsetX: 0,
+  lx3210OffsetY: 0
 };
 
 var DEFAULT_VALAS = [
