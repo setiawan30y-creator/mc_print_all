@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>APV MC Online — Transaksi Jual-Beli & Cetak LX-310</title>
+  <title>APV MC Online — Transaksi Jual-Beli & Pengaturan Printer</title>
   <?!= include('Styles'); ?>
   <style id="dynamic-page-style">@page { size: 100mm 140mm; margin: 0; }</style>
 </head>
@@ -45,7 +45,7 @@
         </button>
         <button type="button" class="tab-btn" data-tab="pengaturan" onclick="switchTab('pengaturan')">
           <span class="sb-icon">⚙️</span>
-          <span class="sb-text">Pengaturan &amp; LX-310</span>
+          <span class="sb-text">Pengaturan Printer</span>
         </button>
 
         <div class="sb-section-lbl">Aksi Cepat</div>
@@ -62,8 +62,7 @@
 
       <div class="sb-footer">
         <div class="sb-footer-card">
-          <div>Printer: <strong>Epson LX-310</strong></div>
-          <div>Printer: <strong id="sb-paper-label">Epson LX-310</strong></div>
+          <div>Printer aktif: <strong id="sb-paper-label">Epson LX-310</strong></div>
           <div>Petugas: <strong id="sb-staff-label">Ajayx / yayan</strong></div>
         </div>
       </div>
@@ -522,15 +521,19 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>PILIH PRINTER NOTA — Epson L3210 / Epson LX-310</span></div>
-          <p style="font-size:12px;color:#64748b;margin:-2px 0 12px;">Pilih printer yang akan digunakan. Epson L3210 untuk kertas A4, Epson LX-310 untuk continuous form 10 × 14 cm.</p>
+          <div class="card-title"><span>PENGATURAN PRINTER</span></div>
+          <p style="font-size:12px;color:#64748b;margin:-2px 0 12px;">Atur printer yang digunakan untuk mencetak nota. Pilihan dipisahkan berdasarkan perangkat printer.</p>
           <div class="form-row">
             <div class="field">
               <label>Printer Default</label>
               <select id="set-paper-size" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <option value="nota165">Epson L3210 — Nota Template 16,5 × 10,75 cm</option>
-                <option value="a4">Epson L3210 — Kertas A4 (21 × 29,7 cm)</option>
-                <option value="receipt">Epson LX-310 — Continuous Form (10 × 14 cm)</option>
+                <optgroup label="PRINTER EPSON LX-310">
+                  <option value="receipt">LX-310 — Continuous Form (10 × 14 cm)</option>
+                </optgroup>
+                <optgroup label="PRINTER EPSON L3210">
+                  <option value="nota165">L3210 — Nota Template (16,5 × 10,75 cm)</option>
+                  <option value="a4">L3210 — Kertas A4 (21 × 29,7 cm)</option>
+                </optgroup>
               </select>
             </div>
             <div class="field">
