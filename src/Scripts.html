@@ -878,11 +878,17 @@
     const mode = document.getElementById(modeId);
     if (!paper || !orientation || !mode) return;
     const isA4 = paper.value === 'a4';
+    const isTemplate = paper.value === 'nota165';
     const landscape = orientation.querySelector('option[value="landscape"]');
     const ncr = mode.querySelector('option[value="ncr"]');
     if (landscape) landscape.disabled = isA4;
-    if (ncr) ncr.disabled = isA4;
-    if (isA4) {
+    if (ncr) ncr.disabled = isA4 || isTemplate;
+    const templateMode = mode.querySelector('option[value="template"]');
+    if (templateMode) templateMode.disabled = !isTemplate;
+    if (isTemplate) {
+      orientation.value = 'landscape';
+      mode.value = 'template';
+    } else if (isA4) {
       orientation.value = 'portrait';
       mode.value = 'full';
     }
@@ -890,7 +896,7 @@
 
   function updateSidebarPaperLabel(paperSize) {
     const el = document.getElementById('sb-paper-label');
-    if (el) el.textContent = paperSize === 'a4' ? 'Epson L3210 · A4' : 'Epson LX-310 · Continuous Form 10 × 14 cm';
+    if (el) el.textContent = paperSize === 'nota165' ? 'Epson L3210 · Nota 16,5 × 10,75 cm' : (paperSize === 'a4' ? 'Epson L3210 · A4' : 'Epson LX-310 · Continuous Form 10 × 14 cm');
   }
 
   async function saveAppSettings() {
@@ -959,13 +965,15 @@
     const offY = parseFloat(document.getElementById('prt-off-y').value) || 0;
 
     // A4 uses Epson L3210; continuous form 10×14cm uses Epson LX-310.
-    const pageCss = paperSize === 'a4'
+    const pageCss = paperSize === 'nota165'
+      ? '@page { size: 165mm 107.5mm; margin: 0; }'
+      : paperSize === 'a4'
       ? '@page { size: A4 portrait; margin: 0; }'
       : (orient === 'landscape'
         ? '@page { size: 140mm 100mm; margin: 0; }'
         : '@page { size: 100mm 140mm; margin: 0; }');
     document.getElementById('dynamic-page-style').textContent = pageCss;
-    document.getElementById('prt-paper-label').textContent = paperSize === 'a4' ? 'Epson L3210 · A4 (21 × 29,7 cm)' : ('Epson LX-310 · Continuous Form ' + (orient === 'landscape' ? '14 × 10 cm' : '10 × 14 cm'));
+    document.getElementById('prt-paper-label').textContent = paperSize === 'nota165' ? 'Epson L3210 · Nota 16,5 × 10,75 cm · Template pre-printed' : (paperSize === 'a4' ? 'Epson L3210 · A4 (21 × 29,7 cm)' : ('Epson LX-310 · Continuous Form ' + (orient === 'landscape' ? '14 × 10 cm' : '10 × 14 cm')));
 
     const pagesHtml = [];
     APP.printQueue.forEach(function (inv) {
@@ -982,7 +990,7 @@
   }
 
   function buildLx310PageHtml(inv, mode, orient, offX, offY, copyIdx, totalCopies, paperSize) {
-    const pageClass = 'lx310-page' + (paperSize === 'a4' ? ' a4' : '') + (orient === 'landscape' && paperSize !== 'a4' ? ' landscape' : '');
+    const pageClass = 'lx310-page' + (paperSize === 'a4' ? ' a4' : '') + (paperSize === 'nota165' ? ' nota165' : '') + (orient === 'landscape' && paperSize !== 'a4' && paperSize !== 'nota165' ? ' landscape' : '');
     const isBeli = inv.jenis === 'Beli';
     const invTitle = isBeli ? 'INVOICE PEMBELIAN' : 'INVOICE PENJUALAN';
     const ncrPrefix = isBeli ? 'Inv Pembelian |' : 'Inv Penjualan |';
@@ -990,6 +998,36 @@
     const thresholdMsg = overThreshold
       ? 'Transaksi anda sudah melebihi batas threshold, segera isikan underline'
       : 'Transaksi anda belum melebihi batas threshold';
+
+    if (mode === 'template' && paperSize === 'nota165') {
+      const rows = (inv.items || []).slice(0, 6);
+      const itemHtml = rows.map(function (it, idx) {
+        const y = 31.5 + idx * 4.45;
+        return '<div class="apv-tpl-field" style="top:' + y + 'mm;left:5mm;width:24mm;">' + escHtml(it.valas || '') + '</div>' +
+          '<div class="apv-tpl-field apv-tpl-right" style="top:' + y + 'mm;left:31mm;width:27mm;">' + fmtNum(it.qty) + '</div>' +
+          '<div class="apv-tpl-field apv-tpl-right" style="top:' + y + 'mm;left:65mm;width:27mm;">' + fmtNum(it.rate) + '</div>' +
+          '<div class="apv-tpl-field apv-tpl-right" style="top:' + y + 'mm;left:111mm;width:46mm;">' + fmtNum(it.total) + '</div>';
+      }).join('');
+      const warning = (inv.items || []).length > 6
+        ? '<div class="apv-preview-warning">PERINGATAN: invoice memiliki lebih dari 6 baris valuta.</div>' : '';
+      return '<div class="' + pageClass + '">' +
+        '<div class="apv-template-canvas" style="transform:translate(' + offX + 'mm,' + offY + 'mm);">' +
+          '<div class="apv-template-guides">PREVIEW OVERLAY · cetak teks saja · template sudah tercetak</div>' +
+          '<div class="apv-tpl-field" style="top:3mm;left:119mm;width:40mm;text-align:right;font-weight:700;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</div>' +
+          '<div class="apv-tpl-field" style="top:18mm;left:103mm;width:56mm;text-align:right;font-weight:700;">' + escHtml(inv.invoice || '') + '</div>' +
+          itemHtml +
+          '<div class="apv-tpl-field apv-tpl-right" style="top:59mm;left:111mm;width:46mm;font-weight:700;">' + fmtNum(inv.totalRp) + '</div>' +
+          '<div class="apv-tpl-field" style="top:67mm;left:23mm;width:112mm;">' + escHtml(inv.nama || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:72mm;left:23mm;width:112mm;">' + escHtml(inv.noTlp || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:80mm;left:23mm;width:112mm;">' + escHtml(inv.pekerjaan || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:85mm;left:23mm;width:112mm;">' + escHtml(inv.wargaNegara || 'INDONESIA') + '</div>' +
+          '<div class="apv-tpl-field" style="top:90mm;left:23mm;width:112mm;">' + escHtml(inv.alamat || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:96mm;left:5mm;width:48mm;font-size:6.5pt;">' + escHtml(inv.kasir || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:96mm;left:55mm;width:48mm;font-size:6.5pt;">' + escHtml(inv.counter || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:96mm;left:107mm;width:50mm;text-align:right;font-size:6.5pt;">' + escHtml(inv.namaPenerima || inv.nama || '') + '</div>' +
+          warning +
+        '</div></div>';
+    }
 
     if (mode === 'ncr') {
       // Exact pre-printed NCR coordinates inspired by APV MC online.xlsm (nota_transaksi_2)
