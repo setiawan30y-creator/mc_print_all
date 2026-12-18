@@ -27,6 +27,9 @@
 
       <nav class="sb-nav">
         <div class="sb-section-lbl">Menu Utama</div>
+        <button type="button" class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
+          <span class="sb-icon">📊</span><span class="sb-text">Dashboard</span>
+        </button>
         <button type="button" class="tab-btn active" data-tab="transaksi" onclick="switchTab('transaksi')">
           <span class="sb-icon">💱</span>
           <span class="sb-text">Transaksi Jual-Beli</span>
@@ -100,7 +103,29 @@
       <main class="container">
 
     <!-- TAB 1: TRANSAKSI JUAL-BELI -->
-    <section id="tab-transaksi" class="tab-panel active">
+    <section id="tab-dashboard" class="tab-panel active">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+        <div><h2 style="margin:0 0 4px;font-size:20px;">Dashboard Money Changer</h2><div style="color:var(--muted);font-size:12px;">Ringkasan operasional berdasarkan data transaksi yang dimuat.</div></div>
+        <button type="button" class="btn btn-outline" onclick="refreshDashboard()">↻ Perbarui Dashboard</button>
+      </div>
+      <div class="grid-2" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;">
+        <div class="card"><div style="color:var(--muted);font-size:12px;">Pembelian Hari Ini</div><div id="dash-beli" style="font-size:22px;font-weight:800;color:#059669;margin-top:8px;">Rp 0</div><div style="font-size:11px;color:var(--muted);">Total transaksi BELI</div></div>
+        <div class="card"><div style="color:var(--muted);font-size:12px;">Penjualan Hari Ini</div><div id="dash-jual" style="font-size:22px;font-weight:800;color:#2563eb;margin-top:8px;">Rp 0</div><div style="font-size:11px;color:var(--muted);">Total transaksi JUAL</div></div>
+        <div class="card"><div style="color:var(--muted);font-size:12px;">Invoice Hari Ini</div><div id="dash-count" style="font-size:22px;font-weight:800;margin-top:8px;">0</div><div style="font-size:11px;color:var(--muted);">Tidak termasuk transaksi batal</div></div>
+        <div class="card"><div style="color:var(--muted);font-size:12px;">Data Invoice Dimuat</div><div id="dash-total" style="font-size:22px;font-weight:800;margin-top:8px;">0</div><div style="font-size:11px;color:var(--muted);">Sesuai batas pemuatan aplikasi</div></div>
+      </div>
+      <div class="grid-2" style="grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:14px;">
+        <div class="card"><div class="card-title"><span>Transaksi Terbaru</span><button type="button" class="btn btn-outline btn-sm" onclick="switchTab('riwayat')">Lihat Semua</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Invoice</th><th>Jenis</th><th>Customer</th><th class="num">Total (Rp)</th></tr></thead><tbody id="dash-recent"><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted);">Memuat data...</td></tr></tbody></table></div>
+        </div>
+        <div class="card"><div class="card-title"><span>Ringkasan Valuta</span></div><div id="dash-currency-summary" style="display:grid;gap:12px;"><div style="color:var(--muted);font-size:12px;">Belum ada data valuta.</div></div>
+          <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px;font-size:11px;color:var(--muted);">Ringkasan dihitung dari invoice yang sedang dimuat, bukan seluruh arsip bila jumlah transaksi melebihi batas pemuatan.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: TRANSAKSI JUAL-BELI -->
+    <section id="tab-transaksi" class="tab-panel">
       <div class="grid-2">
         <!-- LEFT: IDENTITAS TRANSAKSI & CUSTOMER -->
         <div>
