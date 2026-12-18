@@ -7,6 +7,7 @@
       kasir: 'Ajayx',
       counter: 'yayan',
       thresholdRp: 179900000,
+      printPaperSize: 'receipt',
       printMode: 'full',
       printOrientation: 'portrait',
       printCopies: 2,
@@ -809,14 +810,38 @@
     document.getElementById('set-threshold').value = APP.profile.thresholdRp || 179900000;
     document.getElementById('set-kasir').value = APP.profile.kasir || '';
     document.getElementById('set-counter').value = APP.profile.counter || '';
+    document.getElementById('set-paper-size').value = APP.profile.printPaperSize || 'receipt';
     document.getElementById('set-print-mode').value = APP.profile.printMode || 'full';
     document.getElementById('set-print-orientation').value = APP.profile.printOrientation || 'portrait';
+    syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode');
     document.getElementById('set-print-copies').value = String(APP.profile.printCopies || 2);
     document.getElementById('set-offset-x').value = APP.profile.offsetX || 0;
     document.getElementById('set-offset-y').value = APP.profile.offsetY || 0;
   }
 
+  function syncPaperSettings(paperId, orientationId, modeId) {
+    const paper = document.getElementById(paperId);
+    const orientation = document.getElementById(orientationId);
+    const mode = document.getElementById(modeId);
+    if (!paper || !orientation || !mode) return;
+    const isA4 = paper.value === 'a4';
+    const landscape = orientation.querySelector('option[value="landscape"]');
+    const ncr = mode.querySelector('option[value="ncr"]');
+    if (landscape) landscape.disabled = isA4;
+    if (ncr) ncr.disabled = isA4;
+    if (isA4) {
+      orientation.value = 'portrait';
+      mode.value = 'full';
+    }
+  }
+
+  function updateSidebarPaperLabel(paperSize) {
+    const el = document.getElementById('sb-paper-label');
+    if (el) el.textContent = paperSize === 'a4' ? 'A4 (21 × 29,7 cm)' : '10 × 14 cm';
+  }
+
   async function saveAppSettings() {
+    syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode');
     const newProfile = {
       ptName: document.getElementById('set-pt-name').value.trim(),
       ptAddress: document.getElementById('set-pt-address').value.trim(),
@@ -824,6 +849,7 @@
       thresholdRp: parseFloat(document.getElementById('set-threshold').value) || 179900000,
       kasir: document.getElementById('set-kasir').value.trim(),
       counter: document.getElementById('set-counter').value.trim(),
+      printPaperSize: document.getElementById('set-paper-size').value,
       printMode: document.getElementById('set-print-mode').value,
       printOrientation: document.getElementById('set-print-orientation').value,
       printCopies: parseInt(document.getElementById('set-print-copies').value, 10) || 1,
@@ -833,6 +859,7 @@
     try {
       const res = await callServer('saveSettings', newProfile);
       APP.profile = Object.assign(APP.profile, res.profile || newProfile);
+      updateSidebarPaperLabel(APP.profile.printPaperSize || 'receipt');
       document.getElementById('hdr-pt-name').textContent = APP.profile.ptName;
       document.getElementById('trx-kasir').value = APP.profile.kasir;
       document.getElementById('trx-counter').value = APP.profile.counter;
@@ -859,6 +886,7 @@
   function openPrintPreview(invoices) {
     if (!invoices || !invoices.length) return;
     APP.printQueue = invoices;
+    document.getElementById('prt-paper-size').value = APP.profile.printPaperSize || 'receipt';
     document.getElementById('prt-mode').value = APP.profile.printMode || 'full';
     document.getElementById('prt-orient').value = APP.profile.printOrientation || 'portrait';
     document.getElementById('prt-copies').value = String(APP.profile.printCopies || 1);
@@ -869,22 +897,27 @@
   }
 
   function rerenderPrintPreview() {
+    syncPaperSettings('prt-paper-size', 'prt-orient', 'prt-mode');
+    const paperSize = document.getElementById('prt-paper-size').value;
     const mode = document.getElementById('prt-mode').value;
     const orient = document.getElementById('prt-orient').value;
     const copies = parseInt(document.getElementById('prt-copies').value, 10) || 1;
     const offX = parseFloat(document.getElementById('prt-off-x').value) || 0;
     const offY = parseFloat(document.getElementById('prt-off-y').value) || 0;
 
-    // Update @page size dynamically for browser print driver (10cm x 14cm or 14cm x 10cm)
-    const pageCss = orient === 'landscape'
-      ? '@page { size: 140mm 100mm; margin: 0; }'
-      : '@page { size: 100mm 140mm; margin: 0; }';
+    // A4 is portrait-only on LX-310 because its maximum cut-sheet width is 257mm.
+    const pageCss = paperSize === 'a4'
+      ? '@page { size: A4 portrait; margin: 0; }'
+      : (orient === 'landscape'
+        ? '@page { size: 140mm 100mm; margin: 0; }'
+        : '@page { size: 100mm 140mm; margin: 0; }');
     document.getElementById('dynamic-page-style').textContent = pageCss;
+    document.getElementById('prt-paper-label').textContent = paperSize === 'a4' ? 'A4 · 21 × 29,7 cm' : (orient === 'landscape' ? '14 × 10 cm' : '10 × 14 cm');
 
     const pagesHtml = [];
     APP.printQueue.forEach(function (inv) {
       for (let c = 0; c < copies; c++) {
-        pagesHtml.push(buildLx310PageHtml(inv, mode, orient, offX, offY, c + 1, copies));
+        pagesHtml.push(buildLx310PageHtml(inv, mode, orient, offX, offY, c + 1, copies, paperSize));
       }
     });
 
@@ -895,7 +928,8 @@
       APP.printQueue.length + ' invoice × ' + copies + ' rangkap = ' + pagesHtml.length + ' halaman';
   }
 
-  function buildLx310PageHtml(inv, mode, orient, offX, offY, copyIdx, totalCopies) {
+  function buildLx310PageHtml(inv, mode, orient, offX, offY, copyIdx, totalCopies, paperSize) {
+    const pageClass = 'lx310-page' + (paperSize === 'a4' ? ' a4' : '') + (orient === 'landscape' && paperSize !== 'a4' ? ' landscape' : '');
     const isBeli = inv.jenis === 'Beli';
     const invTitle = isBeli ? 'INVOICE PEMBELIAN' : 'INVOICE PENJUALAN';
     const ncrPrefix = isBeli ? 'Inv Pembelian |' : 'Inv Penjualan |';
@@ -915,7 +949,7 @@
         '</div>';
       }).join('');
 
-      return '<div class="lx310-page ' + (orient === 'landscape' ? 'landscape' : '') + '">' +
+      return '<div class="' + pageClass + '">' +
         '<div class="lx-ncr-canvas" style="transform: translate(' + offX + 'mm, ' + offY + 'mm);">' +
           '<div class="ncr-guide-badge">NCR Pre-Printed Overlay · 10×14cm' + (totalCopies > 1 ? ' (Copy ' + copyIdx + ')' : '') + '</div>' +
           '<div class="ncr-field" style="top:3mm; right:4mm; font-weight:700;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</div>' +
@@ -946,7 +980,7 @@
       '</tr>';
     }).join('');
 
-    return '<div class="lx310-page ' + (orient === 'landscape' ? 'landscape' : '') + '">' +
+    return '<div class="' + pageClass + '">' +
       '<div style="transform: translate(' + offX + 'mm, ' + offY + 'mm);">' +
         '<div class="lx-header">' +
           '<div class="lx-pt">' + escHtml(APP.profile.ptName) + '</div>' +
