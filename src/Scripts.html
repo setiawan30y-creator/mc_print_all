@@ -1014,7 +1014,7 @@
         '<div class="apv-template-canvas" style="transform:translate(' + offX + 'mm,' + offY + 'mm);">' +
           '<div class="apv-template-guides">PREVIEW OVERLAY · cetak teks saja · template sudah tercetak</div>' +
           '<div class="apv-tpl-field" style="top:3mm;left:119mm;width:40mm;text-align:right;font-weight:700;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</div>' +
-          '<div class="apv-tpl-field" style="top:18mm;left:103mm;width:56mm;text-align:right;font-weight:700;">' + escHtml(inv.invoice || '') + '</div>' +
+          '<div class="apv-tpl-field" style="top:18mm;left:103mm;width:56mm;text-align:right;font-weight:700;">' + ncrPrefix + ' ' + escHtml(inv.invoice || '') + '</div>' +
           itemHtml +
           '<div class="apv-tpl-field apv-tpl-right" style="top:59mm;left:111mm;width:46mm;font-weight:700;">' + fmtNum(inv.totalRp) + '</div>' +
           '<div class="apv-tpl-field" style="top:67mm;left:23mm;width:112mm;">' + escHtml(inv.nama || '') + '</div>' +
