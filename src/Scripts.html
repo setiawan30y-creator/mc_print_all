@@ -838,7 +838,7 @@
 
   function updateSidebarPaperLabel(paperSize) {
     const el = document.getElementById('sb-paper-label');
-    if (el) el.textContent = paperSize === 'a4' ? 'A4 (21 × 29,7 cm)' : '10 × 14 cm';
+    if (el) el.textContent = paperSize === 'a4' ? 'Epson L3210 · A4' : 'Epson LX-310 · Continuous Form 10 × 14 cm';
   }
 
   async function saveAppSettings() {
@@ -906,14 +906,14 @@
     const offX = parseFloat(document.getElementById('prt-off-x').value) || 0;
     const offY = parseFloat(document.getElementById('prt-off-y').value) || 0;
 
-    // A4 is portrait-only on LX-310 because its maximum cut-sheet width is 257mm.
+    // A4 uses Epson L3210; continuous form 10×14cm uses Epson LX-310.
     const pageCss = paperSize === 'a4'
       ? '@page { size: A4 portrait; margin: 0; }'
       : (orient === 'landscape'
         ? '@page { size: 140mm 100mm; margin: 0; }'
         : '@page { size: 100mm 140mm; margin: 0; }');
     document.getElementById('dynamic-page-style').textContent = pageCss;
-    document.getElementById('prt-paper-label').textContent = paperSize === 'a4' ? 'A4 · 21 × 29,7 cm' : (orient === 'landscape' ? '14 × 10 cm' : '10 × 14 cm');
+    document.getElementById('prt-paper-label').textContent = paperSize === 'a4' ? 'Epson L3210 · A4 (21 × 29,7 cm)' : ('Epson LX-310 · Continuous Form ' + (orient === 'landscape' ? '14 × 10 cm' : '10 × 14 cm'));
 
     const pagesHtml = [];
     APP.printQueue.forEach(function (inv) {
