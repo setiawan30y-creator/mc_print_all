@@ -60,7 +60,7 @@
       <div class="sb-footer">
         <div class="sb-footer-card">
           <div>Printer: <strong>Epson LX-310</strong></div>
-          <div>Kertas: <strong>10cm × 14cm</strong></div>
+          <div>Kertas: <strong id="sb-paper-label">10cm × 14cm</strong></div>
           <div>Petugas: <strong id="sb-staff-label">Ajayx / yayan</strong></div>
         </div>
       </div>
@@ -300,7 +300,7 @@
 
             <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px;">
               <button type="button" class="btn btn-primary btn-lg" style="flex:1;" id="btn-save-print" onclick="submitTransaction(true)">
-                💾 Simpan &amp; Print LX-310 (10×14cm)
+                💾 Simpan &amp; Print Nota
               </button>
               <button type="button" class="btn btn-dark btn-lg" id="btn-save-only" onclick="submitTransaction(false)">
                 💾 Simpan Saja
@@ -497,8 +497,15 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>Setting Printer Epson LX-310 (10cm × 14cm)</span></div>
+          <div class="card-title"><span>Setting Printer Epson LX-310 — Nota 10×14cm / A4</span></div>
           <div class="form-row">
+            <div class="field">
+              <label>Ukuran Kertas Default</label>
+              <select id="set-paper-size" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
+                <option value="receipt">Nota Kecil (10 × 14 cm)</option>
+                <option value="a4">A4 (21 × 29,7 cm)</option>
+              </select>
+            </div>
             <div class="field">
               <label>Mode Cetak Default</label>
               <select id="set-print-mode">
@@ -507,8 +514,8 @@
               </select>
             </div>
             <div class="field">
-              <label>Orientasi Kertas LX-310</label>
-              <select id="set-print-orientation">
+              <label>Orientasi Kertas</label>
+              <select id="set-print-orientation" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
                 <option value="portrait">Portrait (10cm Lebar × 14cm Tinggi)</option>
                 <option value="landscape">Landscape (14cm Lebar × 10cm Tinggi)</option>
               </select>
@@ -533,11 +540,11 @@
           </div>
 
           <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:12px;">
-            <strong>Tips Driver Windows Epson LX-310 (10cm × 14cm):</strong>
+            <strong>Tips Driver Windows Epson LX-310:</strong>
             <ol style="margin:6px 0 0 18px; padding:0;">
-              <li>Buka <em>Printer Properties → Printing Preferences → User Defined Paper</em>.</li>
-              <li>Buat ukuran kertas custom: <strong>Width = 10.00 cm (100mm)</strong>, <strong>Height = 14.00 cm (140mm)</strong>.</li>
-              <li>Saat dialog Print Browser muncul: pilih printer <strong>EPSON LX-310</strong>, Margins = <strong>None</strong>, Scale = <strong>100% / Default</strong>, matikan <em>Headers and footers</em>.</li>
+              <li>Untuk nota kecil, buat ukuran custom <strong>100 × 140 mm</strong> pada <em>Printing Preferences → User Defined Paper</em>.</li>
+              <li>Untuk nota A4, pilih ukuran <strong>A4 (210 × 297 mm)</strong> pada driver dan gunakan pemasukan lembar tunggal / manual feed.</li>
+              <li>Saat dialog Print Browser muncul: pilih <strong>EPSON LX-310</strong>, Paper Size sesuai pilihan, Margins = <strong>None</strong>, Scale = <strong>100%</strong>, dan matikan <em>Headers and footers</em>.</li>
             </ol>
           </div>
 
@@ -636,12 +643,19 @@
   <div id="modal-print" class="modal-backdrop">
     <div class="modal modal-lg">
       <div class="modal-header">
-        <span>Preview Cetak Epson LX-310 — Kertas 10cm × 14cm (<span id="prt-page-info">1 halaman</span>)</span>
+        <span>Preview Cetak Epson LX-310 — <span id="prt-paper-label">10 × 14 cm</span> (<span id="prt-page-info">1 halaman</span>)</span>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
       </div>
       <div class="modal-body">
         <div class="print-toolbar">
           <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <label style="font-size:12px; font-weight:600;">
+              Kertas:
+              <select id="prt-paper-size" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
+                <option value="receipt">Nota 10×14cm</option>
+                <option value="a4">A4 (21×29,7cm)</option>
+              </select>
+            </label>
             <label style="font-size:12px; font-weight:600;">
               Mode:
               <select id="prt-mode" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
@@ -652,8 +666,8 @@
             <label style="font-size:12px; font-weight:600;">
               Orientasi:
               <select id="prt-orient" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
-                <option value="portrait">10cm × 14cm (Portrait)</option>
-                <option value="landscape">14cm × 10cm (Landscape)</option>
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape (nota kecil saja)</option>
               </select>
             </label>
             <label style="font-size:12px; font-weight:600;">
