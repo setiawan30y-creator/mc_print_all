@@ -867,6 +867,8 @@
     document.getElementById('set-print-orientation').value = APP.profile.printOrientation || 'portrait';
     syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode');
     document.getElementById('set-print-copies').value = String(APP.profile.printCopies || 2);
+    document.getElementById('set-print-copies').disabled = APP.profile.printPaperSize === 'nota165';
+    if (APP.profile.printPaperSize === 'nota165') document.getElementById('set-print-copies').value = '1';
     document.getElementById('set-offset-x').value = APP.profile.offsetX || 0;
     document.getElementById('set-offset-y').value = APP.profile.offsetY || 0;
     updateSidebarPaperLabel(APP.profile.printPaperSize || 'receipt');
@@ -879,6 +881,11 @@
     if (!paper || !orientation || !mode) return;
     const isA4 = paper.value === 'a4';
     const isTemplate = paper.value === 'nota165';
+    const copiesSetting = document.getElementById('set-print-copies');
+    if (copiesSetting) {
+      copiesSetting.disabled = isTemplate;
+      if (isTemplate) copiesSetting.value = '1';
+    }
     const landscape = orientation.querySelector('option[value="landscape"]');
     const ncr = mode.querySelector('option[value="ncr"]');
     if (landscape) landscape.disabled = isA4;
@@ -911,7 +918,7 @@
       printPaperSize: document.getElementById('set-paper-size').value,
       printMode: document.getElementById('set-print-mode').value,
       printOrientation: document.getElementById('set-print-orientation').value,
-      printCopies: parseInt(document.getElementById('set-print-copies').value, 10) || 1,
+      printCopies: document.getElementById('set-paper-size').value === 'nota165' ? 1 : (parseInt(document.getElementById('set-print-copies').value, 10) || 1),
       offsetX: parseFloat(document.getElementById('set-offset-x').value) || 0,
       offsetY: parseFloat(document.getElementById('set-offset-y').value) || 0
     };
@@ -960,7 +967,14 @@
     const paperSize = document.getElementById('prt-paper-size').value;
     const mode = document.getElementById('prt-mode').value;
     const orient = document.getElementById('prt-orient').value;
-    const copies = parseInt(document.getElementById('prt-copies').value, 10) || 1;
+    const copiesControl = document.getElementById('prt-copies');
+    const copies = paperSize === 'nota165' ? 1 : (parseInt(copiesControl.value, 10) || 1);
+    if (paperSize === 'nota165') {
+      copiesControl.value = '1';
+      copiesControl.disabled = true;
+    } else {
+      copiesControl.disabled = false;
+    }
     const offX = parseFloat(document.getElementById('prt-off-x').value) || 0;
     const offY = parseFloat(document.getElementById('prt-off-y').value) || 0;
 
