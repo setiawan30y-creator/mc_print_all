@@ -485,107 +485,57 @@
       </div>
     </section>
 
-    <!-- TAB 4: PENGATURAN & PRINTER LX-310 -->
+    <!-- TAB 4: PENGATURAN PRINTER -->
     <section id="tab-pengaturan" class="tab-panel">
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title"><span>Profil Usaha &amp; Petugas</span></div>
-          <div class="field" style="margin-bottom:10px;">
-            <label>Nama PT / Money Changer</label>
-            <input type="text" id="set-pt-name" />
-          </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label>Alamat Counter</label>
-            <textarea id="set-pt-address" rows="2"></textarea>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label>No Telepon Counter</label>
-              <input type="text" id="set-pt-phone" />
-            </div>
-            <div class="field">
-              <label>Batas Threshold Bulanan (Rp)</label>
-              <input type="number" id="set-threshold" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label>Default Kasir</label>
-              <input type="text" id="set-kasir" />
-            </div>
-            <div class="field">
-              <label>Default Counter</label>
-              <input type="text" id="set-counter" />
-            </div>
-          </div>
+      <div class="card">
+        <div class="card-title"><span>Profil Usaha &amp; Petugas</span></div>
+        <div class="field" style="margin-bottom:10px;"><label>Nama PT / Money Changer</label><input type="text" id="set-pt-name" /></div>
+        <div class="field" style="margin-bottom:10px;"><label>Alamat Counter</label><textarea id="set-pt-address" rows="2"></textarea></div>
+        <div class="form-row">
+          <div class="field"><label>No Telepon Counter</label><input type="text" id="set-pt-phone" /></div>
+          <div class="field"><label>Batas Threshold Bulanan (Rp)</label><input type="number" id="set-threshold" /></div>
         </div>
-
-        <div class="card">
-          <div class="card-title"><span>PENGATURAN PRINTER</span></div>
-          <p style="font-size:12px;color:#64748b;margin:-2px 0 12px;">Atur printer yang digunakan untuk mencetak nota. Pilihan dipisahkan berdasarkan perangkat printer.</p>
-          <div class="form-row">
-            <div class="field">
-              <label>Printer Default</label>
-              <select id="set-paper-size" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <optgroup label="PRINTER EPSON LX-310">
-                  <option value="receipt">LX-310 — Continuous Form (10 × 14 cm)</option>
-                </optgroup>
-                <optgroup label="PRINTER EPSON L3210">
-                  <option value="nota165">L3210 — Nota Template (16,5 × 10,75 cm)</option>
-                  <option value="a4">L3210 — Kertas A4 (21 × 29,7 cm)</option>
-                </optgroup>
-              </select>
-            </div>
-            <div class="field">
-              <label>Mode Cetak Default</label>
-              <select id="set-print-mode">
-                <option value="full">Nota Lengkap</option>
-                <option value="template">Nota Pre-Printed APV (6 baris valuta)</option>
-                <option value="ncr">Form Continuous / NCR Pre-Printed</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Orientasi Kertas</label>
-              <select id="set-print-orientation" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape (hanya LX-310)</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label>Jumlah Rangkap Default</label>
-              <select id="set-print-copies">
-                <option value="1">1 Lembar per Invoice</option>
-                <option value="2">2 Rangkap per Invoice (NCR 2-Ply)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Offset X (mm) untuk NCR</label>
-              <input type="number" id="set-offset-x" step="0.5" value="0" />
-            </div>
-            <div class="field">
-              <label>Offset Y (mm) untuk NCR</label>
-              <input type="number" id="set-offset-y" step="0.5" value="0" />
-            </div>
-          </div>
-
-          <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:12px;">
-            <strong>Petunjuk Driver Printer:</strong>
-            <ol style="margin:6px 0 0 18px; padding:0;">
-              <li><strong>Epson L3210:</strong> pilih printer EPSON L3210 dan ukuran kertas A4 (210 × 297 mm).</li>
-              <li><strong>Epson LX-310:</strong> gunakan tractor feed / continuous form dengan ukuran form 100 × 140 mm (10 × 14 cm).</li>
-              <li>Di dialog cetak, pastikan printer sesuai pilihan, Paper Size sesuai, Scale = <strong>100%</strong>, dan matikan <em>Headers and footers</em>.</li>
-            </ol>
-          </div>
-
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" onclick="saveAppSettings()">💾 Simpan Pengaturan</button>
-            <button type="button" class="btn btn-outline" onclick="runSetupSheets()">🛠️ Cek / Buat Struktur Sheet</button>
-          </div>
+        <div class="form-row">
+          <div class="field"><label>Default Kasir</label><input type="text" id="set-kasir" /></div>
+          <div class="field"><label>Default Counter</label><input type="text" id="set-counter" /></div>
         </div>
       </div>
-    </section>
+
+      <div class="card">
+        <div class="card-title"><span>PRINTER EPSON LX-310</span></div>
+        <p style="font-size:12px;color:#64748b;margin:-2px 0 12px;">Pengaturan ini khusus LX-310 dan tidak mengubah konfigurasi LX-3210.</p>
+        <div class="form-row">
+          <div class="field"><label>Orientasi</label><select id="lx310-orientation"><option value="portrait">Portrait (10 × 14 cm)</option><option value="landscape">Landscape (14 × 10 cm)</option></select></div>
+          <div class="field"><label>Jumlah Rangkap</label><select id="lx310-copies"><option value="1">1 Lembar</option><option value="2">2 Rangkap</option></select></div>
+          <div class="field"><label>Offset X (mm)</label><input type="number" id="lx310-offset-x" step="0.5" value="0" /></div>
+          <div class="field"><label>Offset Y (mm)</label><input type="number" id="lx310-offset-y" step="0.5" value="0" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>PRINTER EPSON LX-3210</span></div>
+        <p style="font-size:12px;color:#64748b;margin:-2px 0 12px;">Pengaturan ini khusus LX-3210 dan tersimpan terpisah dari LX-310.</p>
+        <div class="form-row">
+          <div class="field"><label>Ukuran Kertas</label><select id="lx3210-paper"><option value="nota165">Nota Template (16,5 × 10,75 cm)</option><option value="a4">A4 (21 × 29,7 cm)</option></select></div>
+          <div class="field"><label>Mode Cetak</label><select id="lx3210-mode"><option value="template">Nota Pre-Printed APV (6 baris valuta)</option><option value="full">Nota Lengkap</option></select></div>
+          <div class="field"><label>Orientasi</label><select id="lx3210-orientation"><option value="landscape">Landscape (Nota Template)</option><option value="portrait">Portrait (A4)</option></select></div>
+          <div class="field"><label>Jumlah Rangkap</label><select id="lx3210-copies"><option value="1">1 Lembar</option><option value="2">2 Rangkap</option></select></div>
+          <div class="field"><label>Offset X (mm)</label><input type="number" id="lx3210-offset-x" step="0.5" value="0" /></div>
+          <div class="field"><label>Offset Y (mm)</label><input type="number" id="lx3210-offset-y" step="0.5" value="0" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="form-row">
+          <div class="field"><label>Printer Default untuk Cetak</label><select id="set-default-printer"><option value="lx310">EPSON LX-310</option><option value="lx3210">EPSON LX-3210</option></select></div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;margin-bottom:12px;">
+          <strong>Catatan:</strong> Pilihan printer default menentukan konfigurasi awal saat membuka preview cetak. Pastikan printer fisik dan ukuran kertas juga dipilih dengan benar pada dialog cetak.
+        </div>
+        <button type="button" class="btn btn-primary" onclick="saveAppSettings()">💾 Simpan Semua Pengaturan</button>
+        <button type="button" class="btn btn-outline" onclick="runSetupSheets()">🛠️ Cek / Buat Struktur Sheet</button>
+      </div>
+    </section>ion>
 
       </main>
     </div>
