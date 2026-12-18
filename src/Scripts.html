@@ -817,6 +817,7 @@
     document.getElementById('set-print-copies').value = String(APP.profile.printCopies || 2);
     document.getElementById('set-offset-x').value = APP.profile.offsetX || 0;
     document.getElementById('set-offset-y').value = APP.profile.offsetY || 0;
+    updateSidebarPaperLabel(APP.profile.printPaperSize || 'receipt');
   }
 
   function syncPaperSettings(paperId, orientationId, modeId) {
