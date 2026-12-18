@@ -117,6 +117,7 @@
       populateValasSelect();
       populateSettingsForm();
       updateDashboardKpis(data.stats);
+      renderDashboard();
       applyHistoryFilters();
       updateThresholdIndicator();
     } catch (err) {
@@ -125,6 +126,7 @@
   }
 
   const TAB_TITLES = {
+    dashboard: 'Dashboard Money Changer',
     transaksi: 'Transaksi Jual-Beli Valas',
     riwayat: 'Riwayat Transaksi & Print Massal',
     customer: 'Database Customer',
@@ -141,6 +143,7 @@
     const titleEl = document.getElementById('hdr-active-page');
     if (titleEl && TAB_TITLES[tabName]) titleEl.textContent = TAB_TITLES[tabName];
     toggleMobileSidebar(false);
+    if (tabName === 'dashboard') renderDashboard();
     if (tabName === 'customer') {
       loadCustomerDirectory(document.getElementById('db-cust-search').value || '');
     }
@@ -165,6 +168,53 @@
     } else {
       switchTab('riwayat');
       showToast('Pilih nomor invoice yang ingin dicetak pada tabel riwayat.', 'warn');
+    }
+  }
+
+  function renderDashboard() {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const active = APP.allInvoices.filter(function (inv) { return inv.status !== 'Batal'; });
+    const todays = active.filter(function (inv) { return inv.tanggal === today; });
+    const beli = todays.filter(function (inv) { return inv.jenis === 'Beli'; }).reduce(function (s, inv) { return s + (Number(inv.totalRp) || 0); }, 0);
+    const jual = todays.filter(function (inv) { return inv.jenis === 'Jual'; }).reduce(function (s, inv) { return s + (Number(inv.totalRp) || 0); }, 0);
+    document.getElementById('dash-beli').textContent = fmtRp(beli);
+    document.getElementById('dash-jual').textContent = fmtRp(jual);
+    document.getElementById('dash-count').textContent = String(todays.length);
+    document.getElementById('dash-total').textContent = String(APP.allInvoices.length);
+    const recent = APP.allInvoices.slice(0, 8);
+    document.getElementById('dash-recent').innerHTML = recent.length ? recent.map(function (inv) {
+      return '<tr' + (inv.status === 'Batal' ? ' class="row-void"' : '') + '>' +
+        '<td style="white-space:nowrap;">' + escHtml(fmtDateIndo(inv.tanggal)) + '</td>' +
+        '<td class="mono"><strong>' + escHtml(inv.invoice || '-') + '</strong></td>' +
+        '<td><span class="badge ' + (inv.jenis === 'Beli' ? 'badge-beli' : 'badge-jual') + '">' + escHtml(inv.jenis || '-') + '</span></td>' +
+        '<td>' + escHtml(inv.nama || '-') + (inv.status === 'Batal' ? ' <span class="badge badge-void">BATAL</span>' : '') + '</td>' +
+        '<td class="num mono"><strong>' + fmtRp(inv.totalRp) + '</strong></td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted);">Belum ada transaksi.</td></tr>';
+    const totals = {};
+    active.forEach(function (inv) {
+      (inv.items || []).forEach(function (item) {
+        const code = String(item.valas || 'Lainnya');
+        totals[code] = (totals[code] || 0) + (Number(item.qty) || 0);
+      });
+    });
+    const currencies = Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; }).slice(0, 6);
+    const max = currencies.length ? totals[currencies[0]] : 0;
+    document.getElementById('dash-currency-summary').innerHTML = currencies.length ? currencies.map(function (code) {
+      const pct = max ? Math.max(4, totals[code] / max * 100) : 0;
+      return '<div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><strong>' + escHtml(code) + '</strong><span class="mono">' + fmtNum(totals[code]) + '</span></div><div style="height:8px;background:var(--bg);border-radius:20px;overflow:hidden;"><div style="height:100%;width:' + pct.toFixed(1) + '%;background:#0d9488;border-radius:20px;"></div></div></div>';
+    }).join('') : '<div style="color:var(--muted);font-size:12px;">Belum ada data valuta.</div>';
+  }
+
+  async function refreshDashboard() {
+    try {
+      const res = await callServer('getTransactions', { limit: 500 });
+      APP.allInvoices = res.invoices || [];
+      renderDashboard();
+      applyHistoryFilters();
+      recalculateLocalStats();
+      showToast('Dashboard diperbarui.', 'success');
+    } catch (err) {
+      showToast('Gagal memperbarui dashboard: ' + err.message, 'error');
     }
   }
 
@@ -453,6 +503,7 @@
     try {
       const res = await callServer('saveTransaction', payload);
       APP.allInvoices.unshift(res.invoice);
+      renderDashboard();
       applyHistoryFilters();
       recalculateLocalStats();
       showToast('Transaksi ' + res.invoice.invoice + ' berhasil disimpan ke ' + APP.activeSheetName + '!', 'success');
@@ -486,6 +537,7 @@
       showToast('Memuat data terbaru dari sheet ' + APP.activeSheetName + '...', 'warn');
       const res = await callServer('getTransactions', { limit: 500 });
       APP.allInvoices = res.invoices || [];
+      renderDashboard();
       applyHistoryFilters();
       recalculateLocalStats();
       showToast('Berhasil memuat ' + APP.allInvoices.length + ' invoice.', 'success');
