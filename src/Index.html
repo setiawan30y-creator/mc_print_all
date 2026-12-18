@@ -509,15 +509,15 @@
             <div class="field">
               <label>Mode Cetak Default</label>
               <select id="set-print-mode">
-                <option value="full">Struk Lengkap (Kertas Polos 10×14cm)</option>
+                <option value="full">Struk Lengkap (Kertas Polos)</option>
                 <option value="ncr">Form NCR Pre-Printed (Posisi nota_transaksi_2)</option>
               </select>
             </div>
             <div class="field">
               <label>Orientasi Kertas</label>
               <select id="set-print-orientation" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
-                <option value="portrait">Portrait (10cm Lebar × 14cm Tinggi)</option>
-                <option value="landscape">Landscape (14cm Lebar × 10cm Tinggi)</option>
+                <option value="portrait">Portrait (A4 / nota kecil)</option>
+                <option value="landscape">Landscape (nota kecil 14 × 10 cm)</option>
               </select>
             </div>
           </div>
@@ -659,7 +659,7 @@
             <label style="font-size:12px; font-weight:600;">
               Mode:
               <select id="prt-mode" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
-                <option value="full">Struk Lengkap (10×14cm)</option>
+                <option value="full">Struk Lengkap</option>
                 <option value="ncr">Form NCR Pre-Printed (LX310)</option>
               </select>
             </label>
