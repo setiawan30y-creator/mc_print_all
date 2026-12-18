@@ -528,6 +528,7 @@
             <div class="field">
               <label>Printer Default</label>
               <select id="set-paper-size" onchange="syncPaperSettings('set-paper-size', 'set-print-orientation', 'set-print-mode')">
+                <option value="nota165">Epson L3210 — Nota Template 16,5 × 10,75 cm</option>
                 <option value="a4">Epson L3210 — Kertas A4 (21 × 29,7 cm)</option>
                 <option value="receipt">Epson LX-310 — Continuous Form (10 × 14 cm)</option>
               </select>
@@ -536,6 +537,7 @@
               <label>Mode Cetak Default</label>
               <select id="set-print-mode">
                 <option value="full">Nota Lengkap</option>
+                <option value="template">Nota Pre-Printed APV (6 baris valuta)</option>
                 <option value="ncr">Form Continuous / NCR Pre-Printed</option>
               </select>
             </div>
@@ -678,6 +680,7 @@
             <label style="font-size:12px; font-weight:600;">
               Printer:
               <select id="prt-paper-size" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
+                <option value="nota165">Epson L3210 — Nota Template 16,5 × 10,75 cm</option>
                 <option value="a4">Epson L3210 — A4</option>
                 <option value="receipt">Epson LX-310 — Continuous Form 10×14cm</option>
               </select>
@@ -686,6 +689,7 @@
               Mode:
               <select id="prt-mode" onchange="rerenderPrintPreview()" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border);">
                 <option value="full">Nota Lengkap</option>
+                <option value="template">Nota Pre-Printed APV (6 baris valuta)</option>
                 <option value="ncr">Form Continuous / NCR (LX-310)</option>
               </select>
             </label>
@@ -710,7 +714,7 @@
             </label>
           </div>
           <button type="button" class="btn btn-primary" onclick="executeBrowserPrint()">
-            🖨️ Cetak Sekarang (LX-310)
+            🖨️ Cetak Nota
           </button>
         </div>
 
